@@ -18,13 +18,15 @@ npm run dev
 ### Backend
 
 #### Essential
-- Sign up, log in, log out (JWT)
-- Basic user profile (username, avatar)
-- Create, join (with an invite code) and leave a community
-- Simple roles: owner, admin, member
-- Create, edit and delete text channels
-- Send, edit and delete messages
-- Message history with pagination
+- Sign up, log in, log out (JWT) Lisa
+- Basic user profile (username, avatar) Lisa
+- database - Etienne
+- Add and remove friend Mathis
+- profil status Mathis
+- Create, join (with an invite code) and leave a community Etienne
+- Create, edit and delete text channels Etienne
+- Send, edit and delete messages Celia
+- Message history with pagination Celia
 - Real-time updates with WebSocket
 - Split into services (auth, community, messaging, real-time)
 - Docker Compose, config with env variables, database migrations
@@ -32,6 +34,7 @@ npm run dev
 - API docs (OpenAPI), tests, a clear README
 
 #### Secondary
+- Simple roles: owner, admin, member
 - Scaling: multiple WebSocket servers (Redis or NATS), message queue, database sharding
 - High availability: database replicas, load balancer
 - Monitoring: tracing, metrics, alerts
@@ -49,12 +52,13 @@ npm run dev
 ### Frontend
 #### Essential
 
-- Login and register pages, protected routes
-- Community list, then channel list, then messages
-- Send, edit and delete messages
+- Login and register pages, protected routes Lisa
+- Profil Lisa
+- Community list, then channel list, then messages Etienne
+- Send, edit and delete messages  Etienne
 - Load older messages on scroll
-- Create or join a community, create a channel
-- Member list
+- Create or join a community, create a channel Etienne
+- Member list Lisa
 - Live updates without reloading (WebSocket)
 - Dark and light themes
 - Responsive (works on mobile and desktop)
