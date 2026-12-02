@@ -11,6 +11,12 @@ npm run dev
 
 
 ## Backend
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run dev
+```
 
 
 ## TODO
