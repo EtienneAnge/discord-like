@@ -18,6 +18,13 @@ cp .env.example .env
 npm run dev
 ```
 
+### API docs (OpenAPI)
+- Swagger UI: http://localhost:3001/docs
+- JSON spec: http://localhost:3001/openapi.json
+- Generate `backend/openapi.json`: `npm run openapi`
+
+Routes are documented from the zod schemas with `registry.registerPath()` (see `src/openapi.ts` and `src/communities.ts`).
+
 
 ## TODO
 
