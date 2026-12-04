@@ -1,0 +1,5 @@
+{
+  // Utilisé uniquement par `npm run build` : mêmes options, sans les fichiers de test.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}
