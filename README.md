@@ -19,6 +19,18 @@ npm run dev
 ```
 
 
+### Auth service
+Needs PostgreSQL 18 with the `auth` database (`docker/postgres/init/02-auth.sql`).
+```bash
+cd backend
+npm install
+cp .env.auth.example .env.auth   # then fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+npm run keys:auth
+npm run db:migrate:auth
+npm run dev:auth
+```
+Open http://localhost:3003/auth/google/login. API contract: `backend/openapi.auth.yaml`.
+
 ## TODO
 
 ### Backend
