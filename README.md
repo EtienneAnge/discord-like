@@ -33,6 +33,13 @@ Email sign up and sign in work out of the box. Google sign-in is optional: set `
 
 API contract: `backend/openapi.auth.yaml`.
 
+Protecting a route in another service:
+```ts
+import { verifyJwt } from "./middlewares/verifyJwt.js";
+router.get("/example", verifyJwt, (req, res) => res.json({ userId: res.locals.userId }));
+```
+Clients send `Authorization: Bearer <token>`. Defaults can be changed with `AUTH_JWKS_URL`, `JWT_ISSUER` and `JWT_AUDIENCE`.
+
 ## TODO
 
 ### Backend
