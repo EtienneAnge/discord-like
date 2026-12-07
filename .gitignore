@@ -1,3 +1,7 @@
 node_modules/
 dist/
 .env
+*.pem
+.env.*
+!.env.example
+!.env.*.example
