@@ -30,11 +30,19 @@ function rethrow(error: unknown): never {
 
 export interface UserRepository {
   create(user: NewUser): Promise<PublicUser>;
+  findCredentials(email: string): Promise<{ id: string; passwordHash: string | null } | null>;
   findOrCreate(profile: GoogleProfile): Promise<{ id: string }>;
 }
 
 export function postgresUsers(pool: Pool): UserRepository {
   return {
+    async findCredentials(email) {
+      const result = await pool.query<{ id: string; passwordHash: string | null }>(
+        `SELECT id, password_hash AS "passwordHash" FROM users WHERE email = $1`,
+        [email],
+      );
+      return result.rows[0] ?? null;
+    },
     async create({ username, email, passwordHash }) {
       const result = await pool
         .query<PublicUser>(

@@ -58,7 +58,7 @@ export function googleRouter({ config, users, tokens }: GoogleDependencies): Rou
     const url = new URL(config.GOOGLE_AUTH_URL);
     url.search = new URLSearchParams({
       response_type: "code",
-      client_id: config.GOOGLE_CLIENT_ID,
+      client_id: config.GOOGLE_CLIENT_ID!,
       redirect_uri: config.REDIRECT_URI,
       scope: "openid email profile",
       state,
@@ -93,8 +93,8 @@ export function googleRouter({ config, users, tokens }: GoogleDependencies): Rou
             grant_type: "authorization_code",
             code: query.data.code,
             redirect_uri: config.REDIRECT_URI,
-            client_id: config.GOOGLE_CLIENT_ID,
-            client_secret: config.GOOGLE_CLIENT_SECRET,
+            client_id: config.GOOGLE_CLIENT_ID!,
+            client_secret: config.GOOGLE_CLIENT_SECRET!,
             code_verifier: verifier,
           }),
         }),

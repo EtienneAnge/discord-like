@@ -27,6 +27,10 @@ function setup() {
     logger: pino({ level: "silent" }),
     checkDatabase: async () => {},
     users: {
+      async findCredentials(email) {
+        const user = registered.find((u) => u.email === email);
+        return user ? { id: "user-2", passwordHash: user.passwordHash } : null;
+      },
       async create(user) {
         if (registered.some((u) => u.email === user.email)) throw new EmailAlreadyUsedError();
         registered.push(user);
@@ -134,5 +138,62 @@ describe("inscription par e-mail", () => {
     expect(invalid.status).toBe(422);
     expect(malformed.status).toBe(400);
     expect(malformed.type).toBe("application/problem+json");
+  });
+});
+
+describe("connexion par e-mail", () => {
+  const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
+
+  async function registeredApp() {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    return app;
+  }
+
+  it("émet un JWT pour le bon mot de passe", async () => {
+    const response = await request(await registeredApp())
+      .post("/auth/login")
+      .send({ email: "Ana@Example.org", password: ana.password });
+
+    expect(response.status).toBe(200);
+    expect(jwt.decode(response.body.token)).toMatchObject({ sub: "user-2", aud: config.JWT_AUDIENCE });
+  });
+
+  it("répond pareil pour un mauvais mot de passe et un e-mail inconnu", async () => {
+    const app = await registeredApp();
+    const wrong = await request(app).post("/auth/login").send({ email: ana.email, password: "faux" });
+    const unknown = await request(app).post("/auth/login").send({ email: "tom@example.org", password: "faux" });
+
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(unknown.body).toEqual(wrong.body);
+  });
+});
+
+describe("sans identifiants Google", () => {
+  const env = { DATABASE_URL: config.DATABASE_URL, PRIVATE_KEY_PATH: "unused" };
+
+  it("démarre, garde l'inscription par e-mail et désactive Google", async () => {
+    const app = createApp({
+      config: loadConfig({ ...env, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" }),
+      tokens,
+      logger: pino({ level: "silent" }),
+      checkDatabase: async () => {},
+      users: {
+        create: async ({ username, email }) => ({ id: "user-3", username, email }),
+        findCredentials: async () => null,
+        findOrCreate: async () => ({ id: "user-3" }),
+      },
+    });
+    const registered = await request(app)
+      .post("/auth/register")
+      .send({ username: "ana", email: "ana@example.org", password: "correct horse" });
+
+    expect(registered.status).toBe(201);
+    expect((await request(app).get("/auth/google/login")).status).toBe(404);
+  });
+
+  it("refuse une configuration Google incomplète", () => {
+    expect(() => loadConfig({ ...env, GOOGLE_CLIENT_ID: "client" })).toThrow(/both/);
   });
 });

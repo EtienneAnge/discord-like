@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const optionalSecret = z.preprocess((value) => value || undefined, z.string().optional());
+
 const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3003),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -8,12 +10,14 @@ const schema = z.object({
   JWT_ISSUER: z.string().min(1).default("auth-service"),
   JWT_AUDIENCE: z.string().min(1).default("discord-like-api"),
   TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
-  GOOGLE_CLIENT_ID: z.string().min(1),
-  GOOGLE_CLIENT_SECRET: z.string().min(1),
-  REDIRECT_URI: z.url(),
+  GOOGLE_CLIENT_ID: optionalSecret,
+  GOOGLE_CLIENT_SECRET: optionalSecret,
+  REDIRECT_URI: z.url().default("http://localhost:3003/auth/google/callback"),
   GOOGLE_AUTH_URL: z.url().default("https://accounts.google.com/o/oauth2/v2/auth"),
   GOOGLE_TOKEN_URL: z.url().default("https://oauth2.googleapis.com/token"),
   GOOGLE_USERINFO_URL: z.url().default("https://openidconnect.googleapis.com/v1/userinfo"),
+}).refine((env) => !env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET, {
+  message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
 });
 
 export type Config = z.infer<typeof schema>;

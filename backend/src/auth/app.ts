@@ -4,6 +4,7 @@ import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import { googleRouter, type GoogleDependencies } from "./google.js";
+import { loginRouter } from "./login.routes.js";
 import { problem } from "./problem.js";
 import { registerRouter } from "./register.routes.js";
 
@@ -44,7 +45,8 @@ export function createApp(deps: AppDependencies): express.Express {
     res.json(deps.tokens.jwks);
   });
   app.use("/auth", registerRouter(deps.users));
-  app.use("/auth/google", googleRouter(deps));
+  app.use("/auth", loginRouter(deps.users, deps.tokens));
+  if (deps.config.GOOGLE_CLIENT_ID) app.use("/auth/google", googleRouter(deps));
 
   app.use((_req, res) => problem(res, 404, "Resource not found"));
   app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
