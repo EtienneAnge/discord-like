@@ -24,12 +24,14 @@ Needs PostgreSQL 18 with the `auth` database (`docker/postgres/init/02-auth.sql`
 ```bash
 cd backend
 npm install
-cp .env.auth.example .env.auth   # then fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+cp .env.auth.example .env.auth
 npm run keys:auth
 npm run db:migrate:auth
 npm run dev:auth
 ```
-Open http://localhost:3003/auth/google/login. API contract: `backend/openapi.auth.yaml`.
+Email sign up and sign in work out of the box. Google sign-in is optional: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.auth` (redirect URI `http://localhost:3003/auth/google/callback`), then open http://localhost:3003/auth/google/login.
+
+API contract: `backend/openapi.auth.yaml`.
 
 ## TODO
 
