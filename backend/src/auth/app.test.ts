@@ -44,11 +44,11 @@ function memoryRefreshTokens(): RefreshTokenStore {
   };
 }
 
-function setup() {
+function setup(appConfig = config) {
   const created: GoogleProfile[] = [];
   const registered: NewUser[] = [];
   const app = createApp({
-    config,
+    config: appConfig,
     tokens,
     refreshTokens: memoryRefreshTokens(),
     logger: pino({ level: "silent" }),
@@ -194,6 +194,50 @@ describe("connexion par e-mail", () => {
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
     expect(unknown.body).toEqual(wrong.body);
+  });
+});
+
+describe("limitation des tentatives de connexion", () => {
+  const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
+
+  async function appWithAna() {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    return app;
+  }
+
+  const attempt = (app: Awaited<ReturnType<typeof appWithAna>>, email: string, password: string) =>
+    request(app).post("/auth/login").send({ email, password });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("répond 429 avec Retry-After au-delà de la limite, même avec le bon mot de passe", async () => {
+    const app = await appWithAna();
+    for (let i = 0; i < 5; i++) expect((await attempt(app, ana.email, "faux")).status).toBe(401);
+    const blocked = await attempt(app, ana.email, ana.password);
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.type).toBe("application/problem+json");
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    expect(Number(blocked.headers["retry-after"])).toBeLessThanOrEqual(60);
+  });
+
+  it("compte chaque e-mail séparément, sans tenir compte de la casse", async () => {
+    const app = await appWithAna();
+    for (let i = 0; i < 5; i++) await attempt(app, "ANA@Example.org", "faux");
+
+    expect((await attempt(app, ana.email, ana.password)).status).toBe(429);
+    expect((await attempt(app, "tom@example.org", "faux")).status).toBe(401);
+  });
+
+  it("autorise de nouveau une fois la fenêtre écoulée", async () => {
+    const app = await appWithAna();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (let i = 0; i < 5; i++) await attempt(app, ana.email, "faux");
+    expect((await attempt(app, ana.email, ana.password)).status).toBe(429);
+
+    vi.setSystemTime(Date.now() + 61_000);
+    expect((await attempt(app, ana.email, ana.password)).status).toBe(200);
   });
 });
 

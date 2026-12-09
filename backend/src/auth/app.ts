@@ -6,6 +6,7 @@ import { pinoHttp } from "pino-http";
 import type { Config } from "./config.js";
 import { googleRouter } from "./google.js";
 import { loginRouter } from "./login.routes.js";
+import { createLoginRateLimit } from "./loginRateLimit.js";
 import { problem } from "./problem.js";
 import type { RefreshTokenStore } from "./refreshTokens.js";
 import { registerRouter } from "./register.routes.js";
@@ -56,7 +57,7 @@ export function createApp(deps: AppDependencies): express.Express {
     res.json(deps.tokens.jwks);
   });
   app.use("/auth", registerRouter(deps.users));
-  app.use("/auth", loginRouter(deps.users, sessions));
+  app.use("/auth", loginRouter(deps.users, sessions, createLoginRateLimit(deps.config)));
   app.use("/auth", sessionRouter(sessions));
   if (deps.config.GOOGLE_CLIENT_ID) {
     app.use("/auth/google", googleRouter({ config: deps.config, users: deps.users, sessions }));
