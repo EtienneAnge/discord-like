@@ -13,6 +13,21 @@ export interface PublicUser {
   email: string;
 }
 
+export interface Profile {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+}
+
+export interface OwnProfile extends Profile {
+  email: string;
+}
+
+export interface ProfilePatch {
+  username?: string | undefined;
+  avatarUrl?: string | null | undefined;
+}
+
 export interface NewUser {
   username: string;
   email: string;
@@ -32,6 +47,8 @@ export interface UserRepository {
   create(user: NewUser): Promise<PublicUser>;
   findCredentials(email: string): Promise<{ id: string; passwordHash: string | null } | null>;
   findOrCreate(profile: GoogleProfile): Promise<{ id: string }>;
+  findProfile(id: string): Promise<OwnProfile | null>;
+  updateProfile(id: string, patch: ProfilePatch): Promise<OwnProfile | null>;
 }
 
 export function postgresUsers(pool: Pool): UserRepository {
@@ -65,6 +82,24 @@ export function postgresUsers(pool: Pool): UserRepository {
         )
         .catch(rethrow);
       return result.rows[0]!;
+    },
+    async findProfile(id) {
+      const result = await pool.query<OwnProfile>(
+        `SELECT id, username, email, avatar_url AS "avatarUrl" FROM users WHERE id = $1`,
+        [id],
+      );
+      return result.rows[0] ?? null;
+    },
+    async updateProfile(id, { username, avatarUrl }) {
+      const result = await pool.query<OwnProfile>(
+        `UPDATE users
+         SET username = COALESCE($2::text, username),
+             avatar_url = CASE WHEN $3::boolean THEN $4::text ELSE avatar_url END
+         WHERE id = $1
+         RETURNING id, username, email, avatar_url AS "avatarUrl"`,
+        [id, username ?? null, avatarUrl !== undefined, avatarUrl ?? null],
+      );
+      return result.rows[0] ?? null;
     },
   };
 }

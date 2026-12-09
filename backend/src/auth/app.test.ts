@@ -7,7 +7,7 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import type { ConsumeResult, NewRefreshToken, RefreshTokenStore } from "./refreshTokens.js";
 import { createTokenIssuer } from "./token.js";
-import { EmailAlreadyUsedError, type GoogleProfile, type NewUser } from "./users.js";
+import { EmailAlreadyUsedError, type GoogleProfile, type NewUser, type OwnProfile } from "./users.js";
 
 const config = loadConfig({
   DATABASE_URL: "postgres://auth:auth@localhost:5432/auth",
@@ -44,6 +44,25 @@ function memoryRefreshTokens(): RefreshTokenStore {
   };
 }
 
+const TOM_ID = "0190a8f0-0000-7000-8000-000000000001";
+
+function memoryProfiles(seed: OwnProfile[]) {
+  const profiles = new Map(seed.map((p) => [p.id, { ...p }]));
+  return {
+    async findProfile(id: string) {
+      const profile = profiles.get(id);
+      return profile ? { ...profile } : null;
+    },
+    async updateProfile(id: string, patch: { username?: string | undefined; avatarUrl?: string | null | undefined }) {
+      const profile = profiles.get(id);
+      if (!profile) return null;
+      if (patch.username !== undefined) profile.username = patch.username;
+      if (patch.avatarUrl !== undefined) profile.avatarUrl = patch.avatarUrl;
+      return { ...profile };
+    },
+  };
+}
+
 function setup(appConfig = config) {
   const created: GoogleProfile[] = [];
   const registered: NewUser[] = [];
@@ -67,6 +86,10 @@ function setup(appConfig = config) {
         created.push(profile);
         return { id: "user-1" };
       },
+      ...memoryProfiles([
+        { id: "user-2", username: "ana", email: "ana@example.org", avatarUrl: null },
+        { id: TOM_ID, username: "tom", email: "tom@example.org", avatarUrl: "https://cdn.example.org/tom.png" },
+      ]),
     },
   });
   return { app, created, registered };
@@ -241,6 +264,104 @@ describe("limitation des tentatives de connexion", () => {
   });
 });
 
+describe("profil", () => {
+  const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
+
+  async function signedIn() {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    const login = await request(app).post("/auth/login").send({ email: ana.email, password: ana.password });
+    return { app, bearer: `Bearer ${login.body.token}` };
+  }
+
+  const patch = (app: Awaited<ReturnType<typeof signedIn>>["app"], bearer: string, body: unknown) =>
+    request(app).patch("/users/me").set("Authorization", bearer).type("application/merge-patch+json").send(JSON.stringify(body));
+
+  it("exige un jeton valide", async () => {
+    const { app } = await signedIn();
+
+    expect((await request(app).get("/users/me")).status).toBe(401);
+    expect((await request(app).get("/users/me").set("Authorization", "Bearer faux")).status).toBe(401);
+    expect((await request(app).patch("/users/me").send({ username: "zoe" })).status).toBe(401);
+    expect((await request(app).get(`/users/${TOM_ID}`)).status).toBe(401);
+  });
+
+  it("renvoie son propre profil, e-mail compris", async () => {
+    const { app, bearer } = await signedIn();
+    const response = await request(app).get("/users/me").set("Authorization", bearer);
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({ id: "user-2", username: "ana", email: "ana@example.org", avatarUrl: null });
+  });
+
+  it("modifie seulement les champs envoyés (JSON Merge Patch)", async () => {
+    const { app, bearer } = await signedIn();
+    const renamed = await patch(app, bearer, { username: "ana2" });
+    const withAvatar = await patch(app, bearer, { avatarUrl: "https://cdn.example.org/ana.png" });
+    const unchanged = await patch(app, bearer, {});
+
+    expect(renamed.body).toMatchObject({ username: "ana2", avatarUrl: null });
+    expect(withAvatar.body).toMatchObject({ username: "ana2", avatarUrl: "https://cdn.example.org/ana.png" });
+    expect(unchanged.status).toBe(200);
+    expect(unchanged.body).toMatchObject({ username: "ana2", avatarUrl: "https://cdn.example.org/ana.png" });
+  });
+
+  it("efface l'avatar avec null et accepte application/json", async () => {
+    const { app, bearer } = await signedIn();
+    await patch(app, bearer, { avatarUrl: "https://cdn.example.org/ana.png" });
+    const cleared = await request(app).patch("/users/me").set("Authorization", bearer).send({ avatarUrl: null });
+
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.avatarUrl).toBeNull();
+  });
+
+  it("refuse les données invalides", async () => {
+    const { app, bearer } = await signedIn();
+    const invalid = [
+      { username: "ab" },
+      { username: "x".repeat(33) },
+      { username: null },
+      { avatarUrl: "http://cdn.example.org/ana.png" },
+      { avatarUrl: "pas une url" },
+      { email: "autre@example.org" },
+      { id: "user-9" },
+    ];
+
+    for (const body of invalid) {
+      const response = await patch(app, bearer, body);
+      expect(response.status, JSON.stringify(body)).toBe(422);
+      expect(response.type).toBe("application/problem+json");
+    }
+    expect((await request(app).get("/users/me").set("Authorization", bearer)).body.username).toBe("ana");
+  });
+
+  it("refuse un JSON mal formé", async () => {
+    const { app, bearer } = await signedIn();
+    const response = await request(app).patch("/users/me").set("Authorization", bearer).type("json").send("{");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("montre le profil public d'un autre utilisateur sans son e-mail", async () => {
+    const { app, bearer } = await signedIn();
+    const response = await request(app).get(`/users/${TOM_ID}`).set("Authorization", bearer);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ id: TOM_ID, username: "tom", avatarUrl: "https://cdn.example.org/tom.png" });
+  });
+
+  it("répond 404 pour un utilisateur inconnu ou un identifiant invalide", async () => {
+    const { app, bearer } = await signedIn();
+    const unknown = await request(app).get("/users/0190a8f0-0000-7000-8000-0000000000ff").set("Authorization", bearer);
+    const malformed = await request(app).get("/users/pas-un-uuid").set("Authorization", bearer);
+
+    expect(unknown.status).toBe(404);
+    expect(malformed.status).toBe(404);
+    expect(malformed.type).toBe("application/problem+json");
+  });
+});
+
 describe("renouvellement et déconnexion", () => {
   const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
 
@@ -322,6 +443,7 @@ describe("sans identifiants Google", () => {
         create: async ({ username, email }) => ({ id: "user-3", username, email }),
         findCredentials: async () => null,
         findOrCreate: async () => ({ id: "user-3" }),
+        ...memoryProfiles([]),
       },
     });
     const registered = await request(app)
