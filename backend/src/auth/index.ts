@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { pino } from "pino";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { postgresRefreshTokens } from "./refreshTokens.js";
 import { createTokenIssuer } from "./token.js";
 import { postgresUsers } from "./users.js";
 
@@ -15,6 +16,7 @@ const app = createApp({
   config,
   logger,
   users: postgresUsers(pool),
+  refreshTokens: postgresRefreshTokens(pool),
   tokens: createTokenIssuer(config, readFileSync(config.PRIVATE_KEY_PATH, "utf8")),
   checkDatabase: async () => {
     await pool.query("SELECT 1");

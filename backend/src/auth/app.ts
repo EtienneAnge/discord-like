@@ -3,18 +3,29 @@ import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
-import { googleRouter, type GoogleDependencies } from "./google.js";
+import type { Config } from "./config.js";
+import { googleRouter } from "./google.js";
 import { loginRouter } from "./login.routes.js";
 import { problem } from "./problem.js";
+import type { RefreshTokenStore } from "./refreshTokens.js";
 import { registerRouter } from "./register.routes.js";
+import { sessionRouter } from "./session.routes.js";
+import { createSessions } from "./sessions.js";
+import type { TokenIssuer } from "./token.js";
+import type { UserRepository } from "./users.js";
 
-export interface AppDependencies extends GoogleDependencies {
+export interface AppDependencies {
+  config: Config;
+  users: UserRepository;
+  tokens: TokenIssuer;
+  refreshTokens: RefreshTokenStore;
   logger: Logger;
   checkDatabase: () => Promise<void>;
 }
 
 export function createApp(deps: AppDependencies): express.Express {
   const app = express();
+  const sessions = createSessions(deps.refreshTokens, deps.tokens, deps.config);
 
   app.use(
     pinoHttp({
@@ -45,8 +56,11 @@ export function createApp(deps: AppDependencies): express.Express {
     res.json(deps.tokens.jwks);
   });
   app.use("/auth", registerRouter(deps.users));
-  app.use("/auth", loginRouter(deps.users, deps.tokens));
-  if (deps.config.GOOGLE_CLIENT_ID) app.use("/auth/google", googleRouter(deps));
+  app.use("/auth", loginRouter(deps.users, sessions));
+  app.use("/auth", sessionRouter(sessions));
+  if (deps.config.GOOGLE_CLIENT_ID) {
+    app.use("/auth/google", googleRouter({ config: deps.config, users: deps.users, sessions }));
+  }
 
   app.use((_req, res) => problem(res, 404, "Resource not found"));
   app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {

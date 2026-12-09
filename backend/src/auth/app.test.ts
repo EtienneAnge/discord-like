@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import type { ConsumeResult, NewRefreshToken, RefreshTokenStore } from "./refreshTokens.js";
 import { createTokenIssuer } from "./token.js";
 import { EmailAlreadyUsedError, type GoogleProfile, type NewUser } from "./users.js";
 
@@ -18,12 +19,38 @@ const config = loadConfig({
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const tokens = createTokenIssuer(config, privateKey.export({ type: "pkcs8", format: "pem" }).toString());
 
+function memoryRefreshTokens(): RefreshTokenStore {
+  const rows: (NewRefreshToken & { used: boolean; revoked: boolean })[] = [];
+  return {
+    async create(token) {
+      rows.push({ ...token, used: false, revoked: false });
+    },
+    async consume(hash): Promise<ConsumeResult> {
+      const row = rows.find((r) => r.hash === hash);
+      if (!row) return null;
+      if (row.used) {
+        const family = rows.filter((r) => r.familyId === row.familyId && !r.revoked);
+        family.forEach((r) => (r.revoked = true));
+        return family.length ? "reused" : null;
+      }
+      if (row.revoked || row.expiresAt <= new Date()) return null;
+      row.used = true;
+      return { userId: row.userId, familyId: row.familyId };
+    },
+    async revokeFamily(hash) {
+      const row = rows.find((r) => r.hash === hash);
+      rows.filter((r) => r.familyId === row?.familyId).forEach((r) => (r.revoked = true));
+    },
+  };
+}
+
 function setup() {
   const created: GoogleProfile[] = [];
   const registered: NewUser[] = [];
   const app = createApp({
     config,
     tokens,
+    refreshTokens: memoryRefreshTokens(),
     logger: pino({ level: "silent" }),
     checkDatabase: async () => {},
     users: {
@@ -170,6 +197,73 @@ describe("connexion par e-mail", () => {
   });
 });
 
+describe("renouvellement et déconnexion", () => {
+  const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
+
+  async function signedIn() {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    const login = await request(app).post("/auth/login").send({ email: ana.email, password: ana.password });
+    return { app, refreshToken: login.body.refresh_token as string };
+  }
+
+  const refresh = (app: ReturnType<typeof setup>["app"], refreshToken: string) =>
+    request(app).post("/auth/token").send({ grant_type: "refresh_token", refresh_token: refreshToken });
+
+  it("renvoie un refresh token opaque à la connexion", async () => {
+    const { refreshToken } = await signedIn();
+
+    expect(refreshToken).toBeTruthy();
+    expect(jwt.decode(refreshToken)).toBeNull();
+  });
+
+  it("échange un refresh token contre une nouvelle paire", async () => {
+    const { app, refreshToken } = await signedIn();
+    const response = await refresh(app, refreshToken);
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(jwt.decode(response.body.token)).toMatchObject({ sub: "user-2" });
+    expect(response.body.refresh_token).not.toBe(refreshToken);
+  });
+
+  it("révoque toute la chaîne quand un refresh token est rejoué", async () => {
+    const { app, refreshToken } = await signedIn();
+    const rotated = await refresh(app, refreshToken);
+    const replay = await refresh(app, refreshToken);
+    const afterReplay = await refresh(app, rotated.body.refresh_token);
+
+    expect(replay.status).toBe(401);
+    expect(afterReplay.status).toBe(401);
+  });
+
+  it("refuse un refresh token inconnu ou une requête invalide", async () => {
+    const { app } = await signedIn();
+    const unknown = await refresh(app, "inconnu");
+    const invalid = await request(app).post("/auth/token").send({ grant_type: "password", refresh_token: "x" });
+
+    expect(unknown.status).toBe(401);
+    expect(unknown.type).toBe("application/problem+json");
+    expect(invalid.status).toBe(422);
+  });
+
+  it("révoque la session à la déconnexion", async () => {
+    const { app, refreshToken } = await signedIn();
+    const rotated = await refresh(app, refreshToken);
+    const logout = await request(app).post("/auth/revoke").send({ refresh_token: rotated.body.refresh_token });
+
+    expect(logout.status).toBe(200);
+    expect((await refresh(app, rotated.body.refresh_token)).status).toBe(401);
+  });
+
+  it("répond 200 pour un token inconnu et 422 sans token", async () => {
+    const { app } = await signedIn();
+
+    expect((await request(app).post("/auth/revoke").send({ refresh_token: "inconnu" })).status).toBe(200);
+    expect((await request(app).post("/auth/revoke").send({})).status).toBe(422);
+  });
+});
+
 describe("sans identifiants Google", () => {
   const env = { DATABASE_URL: config.DATABASE_URL, PRIVATE_KEY_PATH: "unused" };
 
@@ -177,6 +271,7 @@ describe("sans identifiants Google", () => {
     const app = createApp({
       config: loadConfig({ ...env, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" }),
       tokens,
+      refreshTokens: memoryRefreshTokens(),
       logger: pino({ level: "silent" }),
       checkDatabase: async () => {},
       users: {

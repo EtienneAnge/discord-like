@@ -2,7 +2,7 @@ import express, { Router } from "express";
 import { z } from "zod";
 import { login } from "./login.service.js";
 import { problem } from "./problem.js";
-import type { TokenIssuer } from "./token.js";
+import type { Sessions } from "./sessions.js";
 import type { UserRepository } from "./users.js";
 
 const loginSchema = z.object({
@@ -10,7 +10,7 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
-export function loginRouter(users: UserRepository, tokens: TokenIssuer): Router {
+export function loginRouter(users: UserRepository, sessions: Sessions): Router {
   const router = Router();
 
   router.post("/login", express.json({ limit: "10kb" }), async (req, res) => {
@@ -22,7 +22,7 @@ export function loginRouter(users: UserRepository, tokens: TokenIssuer): Router 
     if (!userId) return problem(res, 401, "Invalid email or password");
 
     req.log.info({ userId }, "token issued");
-    res.json({ token: tokens.issue(userId) });
+    res.json(await sessions.start(userId));
   });
 
   return router;

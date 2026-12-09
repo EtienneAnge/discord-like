@@ -3,7 +3,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import type { Config } from "./config.js";
 import { problem } from "./problem.js";
-import type { TokenIssuer } from "./token.js";
+import type { Sessions } from "./sessions.js";
 import { EmailAlreadyUsedError, type UserRepository } from "./users.js";
 
 const COOKIE = "oauth";
@@ -40,10 +40,10 @@ async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
 export interface GoogleDependencies {
   config: Config;
   users: UserRepository;
-  tokens: TokenIssuer;
+  sessions: Sessions;
 }
 
-export function googleRouter({ config, users, tokens }: GoogleDependencies): Router {
+export function googleRouter({ config, users, sessions }: GoogleDependencies): Router {
   const router = Router();
   const cookieOptions = {
     httpOnly: true,
@@ -126,7 +126,7 @@ export function googleRouter({ config, users, tokens }: GoogleDependencies): Rou
     }
 
     req.log.info({ userId: user.id }, "token issued");
-    res.json({ token: tokens.issue(user.id) });
+    res.json(await sessions.start(user.id));
   });
 
   return router;
