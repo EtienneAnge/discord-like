@@ -1,20 +1,20 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { problem } from "../auth/problem.js";
 
-export interface VerifyJwtOptions {
-  jwksUrl: string;
+export type VerifyJwtOptions = ({ jwksUrl: string } | { keys: JWTVerifyGetKey }) & {
   issuer: string;
   audience: string;
-}
+};
 
 function unauthorized(res: Response, detail: string): void {
   res.set("WWW-Authenticate", "Bearer");
   problem(res, 401, detail);
 }
 
-export function createVerifyJwt({ jwksUrl, issuer, audience }: VerifyJwtOptions): RequestHandler {
-  const keys = createRemoteJWKSet(new URL(jwksUrl));
+export function createVerifyJwt(options: VerifyJwtOptions): RequestHandler {
+  const { issuer, audience } = options;
+  const keys = "keys" in options ? options.keys : createRemoteJWKSet(new URL(options.jwksUrl));
 
   return async (req, res, next) => {
     const [scheme, token] = req.headers.authorization?.split(" ") ?? [];
