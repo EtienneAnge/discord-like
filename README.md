@@ -33,6 +33,8 @@ Email sign up and sign in work out of the box. Google sign-in is optional: set `
 
 Sessions: sign in returns a short-lived JWT (`token`, 5 minutes) and an opaque `refresh_token` (30 days, stored hashed, usable once). `POST /auth/token` with `{"grant_type":"refresh_token","refresh_token":"..."}` returns a new pair. A refresh token used twice revokes the whole session. Sign out with `POST /auth/revoke` and `{"refresh_token":"..."}`; the JWT stays valid until it expires. Tune the lifetimes with `TOKEN_TTL_SECONDS` and `REFRESH_TOKEN_TTL_SECONDS`. Run `npm run db:migrate:auth` again after pulling to create the `refresh_tokens` table.
 
+Rate limiting: `POST /auth/login` accepts 5 attempts per email per minute. Beyond that it answers `429` with a `Retry-After` header, even with the right password. The counters live in the memory of each instance. Tune it with `LOGIN_RATE_LIMIT` and `LOGIN_RATE_WINDOW_SECONDS`.
+
 API contract: `backend/openapi.auth.yaml`.
 
 Protecting a route in another service:
