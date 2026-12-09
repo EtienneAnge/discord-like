@@ -35,6 +35,8 @@ Sessions: sign in returns a short-lived JWT (`token`, 5 minutes) and an opaque `
 
 Rate limiting: `POST /auth/login` accepts 5 attempts per email per minute. Beyond that it answers `429` with a `Retry-After` header, even with the right password. The counters live in the memory of each instance. Tune it with `LOGIN_RATE_LIMIT` and `LOGIN_RATE_WINDOW_SECONDS`.
 
+Profile (Bearer token required): `GET /users/me` returns your profile with your email, `PATCH /users/me` changes only the fields you send (JSON Merge Patch, `Content-Type: application/merge-patch+json`: `username` between 3 and 32 characters, `avatarUrl` an `https` URL or `null` to remove it), and `GET /users/:id` returns the public profile of another user (id, username, avatarUrl) without the email. The avatar is a URL: uploading image files is not implemented.
+
 API contract: `backend/openapi.auth.yaml`.
 
 Protecting a route in another service:
