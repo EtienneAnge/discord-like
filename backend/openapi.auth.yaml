@@ -51,11 +51,50 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [token]
-                properties: { token: { type: string, description: RS256 JWT } }
+                $ref: "#/components/schemas/TokenPair"
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /auth/token:
+    post:
+      summary: Exchange a refresh token for a new token pair (the refresh token works once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grant_type, refresh_token]
+              properties:
+                grant_type: { type: string, enum: [refresh_token] }
+                refresh_token: { type: string, maxLength: 256 }
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /auth/revoke:
+    post:
+      summary: Sign out by revoking the session of a refresh token (RFC 7009)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string, maxLength: 256 }
+      responses:
+        "200": { description: Session revoked, or token unknown }
+        "400": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /auth/google/login:
@@ -76,9 +115,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [token]
-                properties: { token: { type: string, description: RS256 JWT } }
+                $ref: "#/components/schemas/TokenPair"
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -101,6 +138,13 @@ paths:
         "200": { description: Database reachable }
         "503": { $ref: "#/components/responses/Problem" }
 components:
+  schemas:
+    TokenPair:
+      type: object
+      required: [token, refresh_token]
+      properties:
+        token: { type: string, description: RS256 JWT access token, valid 5 minutes by default }
+        refresh_token: { type: string, description: Opaque token valid 30 days by default, usable once }
   responses:
     Problem:
       description: Error (RFC 9457)
