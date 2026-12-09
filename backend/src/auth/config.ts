@@ -10,6 +10,7 @@ const schema = z.object({
   JWT_ISSUER: z.string().min(1).default("auth-service"),
   JWT_AUDIENCE: z.string().min(1).default("discord-like-api"),
   TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(2_592_000),
   GOOGLE_CLIENT_ID: optionalSecret,
   GOOGLE_CLIENT_SECRET: optionalSecret,
   REDIRECT_URI: z.url().default("http://localhost:3003/auth/google/callback"),
