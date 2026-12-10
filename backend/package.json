@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "start:messaging": "node dist/messaging/index.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration",
+    "test:watch": "vitest --exclude \"**/*.integration.test.ts\"",
     "db:migrate:messaging": "node-pg-migrate up -m migrations/messaging --envPath .env.messaging",
     "db:rollback:messaging": "node-pg-migrate down -m migrations/messaging --envPath .env.messaging",
     "db:new-migration:messaging": "node-pg-migrate create -m migrations/messaging -j sql"
@@ -32,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
