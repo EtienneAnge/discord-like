@@ -11,20 +11,66 @@ npm run dev
 
 
 ## Backend
+
+### Architecture
+The backend is split into services. Each service has its own database and runs in its own container.
+
+| Service | Owner | Content | Why a separate service |
+|---|---|---|---|
+| **Auth / Users** | Lisa | Sign up, log in, JWT, profile, friends | Sensitive data (passwords, tokens) kept apart. Own database |
+| **Community** | Etienne | Communities, members, invites, channels, roles later | Membership and permission rules. Channels stay here because their rights depend on community membership |
+| **Messaging** | Celia | Send, edit and delete messages, paginated history | Biggest read/write load, must scale on its own. Its database can change later (Cassandra/ScyllaDB) without touching the rest |
+| **Real-time (WebSocket)** | to assign | Push new messages, online status, "is typing" | Keeps connections open (stateful), so it scales differently from the REST APIs. Redis pub/sub between instances |
+| **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels`, later `/messages` and `/ws` | One entry point for the frontend. Not a business service |
+
+How services talk to each other:
+- **JWT checked locally**: auth signs tokens with its private key, other services check them with its public key (`/auth/.well-known/jwks.json`). No call to auth per request.
+- **REST** when a service needs an answer now (e.g. messaging asks community if a user can read a channel).
+- **Events** (Redis pub/sub, later NATS) when a service only informs the others (e.g. `message.created` pushed by real-time).
+
+### Run everything
+```bash
+cd backend && npm install && npm run keys:auth && cd ..
+docker compose up --build
+```
+- Gateway: http://localhost:8080
+- Auth: http://localhost:3003, Community: http://localhost:3001
+
+The databases are created on the first start of the Postgres volume (`docker/postgres/init`). If your volume is older than a service, run `docker compose down -v` once (this deletes local data).
+
+### Community service
+Communities, members, invite codes and text channels. Port 3001, database `community`.
+
+Run it without Docker (needs Postgres and the auth service):
 ```bash
 cd backend
-npm install
-cp .env.example .env
-npm run dev
+cp .env.community.example .env.community
+npm run db:migrate:community
+npm run dev:community
 ```
 
-### API docs (OpenAPI)
-- Swagger UI: http://localhost:3001/docs
-- JSON spec: http://localhost:3001/openapi.json
-- Generate `backend/openapi.json`: `npm run openapi`
+All routes need `Authorization: Bearer <token>` from the auth service.
 
-Routes are documented from the zod schemas with `registry.registerPath()` (see `src/openapi.ts` and `src/communities.ts`).
+| Method | Route | What it does |
+|---|---|---|
+| `POST` | `/communities` | Create a community (you become owner and member) |
+| `GET` | `/communities` | List my communities |
+| `POST` | `/communities/join` | Join with `{"inviteCode": "..."}` |
+| `GET` | `/communities/:id` | Get a community |
+| `PATCH` | `/communities/:id` | Rename (owner only) |
+| `DELETE` | `/communities/:id` | Delete with its channels (owner only) |
+| `GET` | `/communities/:id/members` | List member ids |
+| `POST` | `/communities/:id/leave` | Leave (not the owner) |
+| `GET` / `POST` | `/communities/:id/channels` | List / create channels (create: owner only) |
+| `GET` / `PATCH` / `DELETE` | `/channels/:id` | Get / rename / delete a channel (owner only to change) |
 
+Rules:
+- Not a member: `404`, so nobody learns that a community exists.
+- Member but not owner: `403`.
+- Names: 1 to 100 characters. Errors use the same format as auth (`application/problem+json`).
+- `GET /health` (process up) and `GET /ready` (database reachable) for Docker and load balancers.
+
+API docs: Swagger UI at http://localhost:3001/docs, spec at `/openapi.json`. `npm run openapi:community` writes `openapi.community.json`. The docs are generated from the zod schemas that also validate requests.
 
 ### Auth service
 Needs PostgreSQL 18 with the `auth` database (`docker/postgres/init/02-auth.sql`).

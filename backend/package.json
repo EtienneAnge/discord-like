@@ -2,17 +2,18 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "dist/index.js",
+  "main": "dist/auth/index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
     "test": "vitest run",
-    "openapi": "tsx src/generate-openapi.ts",
     "dev:auth": "tsx watch --env-file-if-exists=.env.auth src/auth/index.ts",
     "start:auth": "node --env-file-if-exists=.env.auth dist/auth/index.js",
     "db:migrate:auth": "node-pg-migrate up -m migrations/auth --envPath .env.auth",
-    "keys:auth": "openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-private.pem"
+    "keys:auth": "openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out auth-private.pem",
+    "dev:community": "tsx watch --env-file-if-exists=.env.community src/community/index.ts",
+    "start:community": "node --env-file-if-exists=.env.community dist/community/index.js",
+    "db:migrate:community": "node-pg-migrate up -m migrations/community --envPath .env.community",
+    "openapi:community": "tsx src/community/generate-openapi.ts"
   },
   "keywords": [],
   "author": "",

@@ -45,6 +45,49 @@ services:
       retries: 5
     restart: unless-stopped
 
+  community-migrate:
+    build: ./backend
+    command: ["npx", "node-pg-migrate", "up", "-m", "migrations/community"]
+    environment:
+      DATABASE_URL: postgres://community:community@postgres:5432/community
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  community:
+    build: ./backend
+    command: ["node", "dist/community/index.js"]
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgres://community:community@postgres:5432/community
+      AUTH_JWKS_URL: http://auth:3003/auth/.well-known/jwks.json
+    depends_on:
+      community-migrate:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.29-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      auth:
+        condition: service_healthy
+      community:
+        condition: service_healthy
+    restart: unless-stopped
+
 secrets:
   auth_private_key:
     file: ./backend/auth-private.pem
