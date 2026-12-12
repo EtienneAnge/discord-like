@@ -26,6 +26,33 @@ npm run dev
 Routes are documented from the zod schemas with `registry.registerPath()` (see `src/openapi.ts` and `src/communities.ts`).
 
 
+### Auth service
+Needs PostgreSQL 18 with the `auth` database (`docker/postgres/init/02-auth.sql`).
+```bash
+cd backend
+npm install
+cp .env.auth.example .env.auth
+npm run keys:auth
+npm run db:migrate:auth
+npm run dev:auth
+```
+Email sign up and sign in work out of the box. Google sign-in is optional: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.auth` (redirect URI `http://localhost:3003/auth/google/callback`), then open http://localhost:3003/auth/google/login.
+
+Sessions: sign in returns a short-lived JWT (`token`, 5 minutes) and an opaque `refresh_token` (30 days, stored hashed, usable once). `POST /auth/token` with `{"grant_type":"refresh_token","refresh_token":"..."}` returns a new pair. A refresh token used twice revokes the whole session. Sign out with `POST /auth/revoke` and `{"refresh_token":"..."}`; the JWT stays valid until it expires. Tune the lifetimes with `TOKEN_TTL_SECONDS` and `REFRESH_TOKEN_TTL_SECONDS`. Run `npm run db:migrate:auth` again after pulling to create the `refresh_tokens` table.
+
+Rate limiting: `POST /auth/login` accepts 5 attempts per email per minute. Beyond that it answers `429` with a `Retry-After` header, even with the right password. The counters live in the memory of each instance. Tune it with `LOGIN_RATE_LIMIT` and `LOGIN_RATE_WINDOW_SECONDS`.
+
+Profile (Bearer token required): `GET /users/me` returns your profile with your email, `PATCH /users/me` changes only the fields you send (JSON Merge Patch, `Content-Type: application/merge-patch+json`: `username` between 3 and 32 characters, `avatarUrl` an `https` URL or `null` to remove it), and `GET /users/:id` returns the public profile of another user (id, username, avatarUrl) without the email. The avatar is a URL: uploading image files is not implemented.
+
+API contract: `backend/openapi.auth.yaml`.
+
+Protecting a route in another service:
+```ts
+import { verifyJwt } from "./middlewares/verifyJwt.js";
+router.get("/example", verifyJwt, (req, res) => res.json({ userId: res.locals.userId }));
+```
+Clients send `Authorization: Bearer <token>`. Defaults can be changed with `AUTH_JWKS_URL`, `JWT_ISSUER` and `JWT_AUDIENCE`.
+
 ## TODO
 
 ### Backend
