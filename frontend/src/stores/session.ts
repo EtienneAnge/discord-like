@@ -1,0 +1,93 @@
+import { ref, computed } from 'vue'
+import { defineStore } from 'pinia'
+
+export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:3003'
+export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:3001'
+
+export const useSessionStore = defineStore('session', () => {
+  const token = ref(localStorage.getItem('token') ?? '')
+  const refreshToken = ref(localStorage.getItem('refresh_token') ?? '')
+  const userId = ref('')
+  const username = ref('')
+  const avatarUrl = ref<string | null>(null)
+  const loggedIn = computed(() => token.value !== '')
+
+  function save(pair: { token: string; refresh_token: string }) {
+    token.value = pair.token
+    refreshToken.value = pair.refresh_token
+    localStorage.setItem('token', pair.token)
+    localStorage.setItem('refresh_token', pair.refresh_token)
+  }
+
+  function clear() {
+    token.value = ''
+    refreshToken.value = ''
+    localStorage.removeItem('token')
+    localStorage.removeItem('refresh_token')
+    userId.value = ''
+    username.value = ''
+    avatarUrl.value = null
+  }
+
+  async function post(path: string, body: object) {
+    const response = await fetch(`${authUrl}/auth/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.detail)
+    return data
+  }
+
+  async function register(username: string, email: string, password: string) {
+    await post('register', { username, email, password })
+  }
+
+  async function login(email: string, password: string) {
+    save(await post('login', { email, password }))
+  }
+
+  async function refresh() {
+    try {
+      save(await post('token', { grant_type: 'refresh_token', refresh_token: refreshToken.value }))
+      return true
+    } catch {
+      clear()
+      return false
+    }
+  }
+
+  async function logout() {
+    const old = refreshToken.value
+    clear()
+    await fetch(`${authUrl}/auth/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ refresh_token: old }),
+    }).catch(() => {})
+  }
+
+  async function authFetch(url: string, options: RequestInit = {}) {
+    const send = () =>
+      fetch(url, {
+        ...options,
+        headers: { ...options.headers, authorization: `Bearer ${token.value}`, 'x-user-id': userId.value },
+      })
+    let response = await send()
+    if (response.status === 401 && (await refresh())) response = await send()
+    return response
+  }
+
+  async function loadProfile() {
+    const response = await authFetch(`${authUrl}/users/me`)
+    if (!response.ok) return false
+    const profile = await response.json()
+    userId.value = profile.id
+    username.value = profile.username
+    avatarUrl.value = profile.avatarUrl
+    return true
+  }
+
+  return { token, userId, username, avatarUrl, loggedIn, register, login, logout, authFetch, loadProfile }
+})
