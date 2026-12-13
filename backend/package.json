@@ -21,7 +21,8 @@
     "start:messaging": "node --env-file-if-exists=.env.messaging dist/messaging/index.js",
     "db:migrate:messaging": "node-pg-migrate up -m migrations/messaging --envPath .env.messaging",
     "db:rollback:messaging": "node-pg-migrate down -m migrations/messaging --envPath .env.messaging",
-    "db:new-migration:messaging": "node-pg-migrate create -m migrations/messaging -j sql"
+    "db:new-migration:messaging": "node-pg-migrate create -m migrations/messaging -j sql",
+    "db:migrate:social": "node-pg-migrate up -m migrations/social --envPath .env.social"
   },
   "keywords": [],
   "author": "",

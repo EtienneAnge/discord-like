@@ -1,0 +1,2 @@
+CREATE ROLE social LOGIN PASSWORD 'social';
+CREATE DATABASE social OWNER social;
