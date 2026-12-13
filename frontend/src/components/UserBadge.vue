@@ -28,18 +28,14 @@ const emit = defineEmits<{ logout: [] }>()
 
 <style scoped>
 div {
-  position: fixed;
-  left: 0;
-  bottom: 0;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  width: 16rem;
+  min-width: 0;
   padding: 0.75rem 1rem;
-  border-top: 1px solid lightgray;
-  border-right: 1px solid lightgray;
-  background: white;
+  border-top: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-background);
   font-size: 1.1rem;
 }
 
@@ -76,6 +72,6 @@ button {
 }
 
 button:hover {
-  background: whitesmoke;
+  background: var(--color-background-mute);
 }
 </style>

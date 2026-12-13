@@ -1,44 +1,119 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useSessionStore, communityUrl } from '../stores/session'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useSessionStore } from '../stores/session'
+import { isUuid, useCommunities, type Community } from '../composables/useCommunities'
 import { useMembers } from '../composables/useMembers'
+import CommunityList from '../components/CommunityList.vue'
+import ChannelList from '../components/ChannelList.vue'
+import CommunityDialog from '../components/CommunityDialog.vue'
 import MemberList from '../components/MemberList.vue'
 import UserBadge from '../components/UserBadge.vue'
 
 const session = useSessionStore()
+const route = useRoute()
 const router = useRouter()
 
-const communityId = ref('')
-const { members, error } = useMembers(communityId)
+const communityId = computed(() =>
+  isUuid(route.params.communityId) ? route.params.communityId : '',
+)
+const channelId = computed(() => (isUuid(route.params.channelId) ? route.params.channelId : ''))
+
+const {
+  communities,
+  channels,
+  error,
+  loadCommunities,
+  createCommunity,
+  joinCommunity,
+  createChannel,
+} = useCommunities(communityId)
+const { members, error: membersError } = useMembers(communityId)
+
+const community = computed(() => communities.value.find((c) => c.id === communityId.value))
+const channel = computed(() => channels.value.find((c) => c.id === channelId.value))
+const isOwner = computed(() => community.value?.ownerId === session.userId)
+
+const dialog = ref<InstanceType<typeof CommunityDialog>>()
+
+function openCommunity(target: Community) {
+  router.push({ name: 'chat', params: { communityId: target.id } })
+}
+
+async function createAndOpenChannel(name: string) {
+  const created = await createChannel(name)
+  router.push({ name: 'chat', params: { communityId: created.communityId, channelId: created.id } })
+}
 
 async function disconnect() {
   await session.logout()
   router.push('/login')
 }
 
+// Without a community in the URL, open the first one
+watch(communities, (list) => {
+  if (!communityId.value && list[0])
+    router.replace({ name: 'chat', params: { communityId: list[0].id } })
+})
+
 onMounted(async () => {
   if (!(await session.loadProfile())) return disconnect()
-  try {
-    const response = await session.authFetch(`${communityUrl}/communities`)
-    const communities = await response.json()
-    communityId.value = communities[0]?.id ?? ''
-  } catch {
-    communityId.value = ''
-  }
+  await loadCommunities()
 })
 </script>
 
 <template>
-  <div class="page">
+  <div class="page" :class="{ 'in-channel': channel }">
+    <CommunityList
+      class="communities"
+      :communities="communities"
+      :selected-id="communityId"
+      @add="dialog?.open()"
+    />
+
+    <ChannelList
+      v-if="community"
+      class="channels"
+      :community="community"
+      :channels="channels"
+      :selected-id="channelId"
+      :is-owner="isOwner"
+      :create="createAndOpenChannel"
+    />
+    <div v-else class="channels empty">
+      <p>Crée ou rejoins une communauté avec le bouton +.</p>
+    </div>
+
     <main>
-      <h1>Bienvenue {{ session.username }}</h1>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <header v-if="channel">
+        <RouterLink
+          class="back"
+          :to="{ name: 'chat', params: { communityId } }"
+          aria-label="Retour aux salons"
+        >
+          ←
+        </RouterLink>
+        <h1># {{ channel.name }}</h1>
+      </header>
+      <p v-else class="hint">Bienvenue {{ session.username }}, choisis un salon.</p>
+      <p v-if="error || membersError" role="alert">{{ error || membersError }}</p>
     </main>
 
-    <UserBadge :username="session.username" :avatar-url="session.avatarUrl" @logout="disconnect" />
+    <UserBadge
+      class="badge"
+      :username="session.username"
+      :avatar-url="session.avatarUrl"
+      @logout="disconnect"
+    />
 
-    <MemberList :members="members" />
+    <MemberList class="members" :members="members" />
+
+    <CommunityDialog
+      ref="dialog"
+      :create="createCommunity"
+      :join="joinCommunity"
+      @done="openCommunity"
+    />
   </div>
 </template>
 
@@ -47,26 +122,101 @@ onMounted(async () => {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 1fr 14rem;
+  grid-template-columns: 4.5rem 12rem 1fr 14rem;
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    'communities channels main members'
+    'badge badge main members';
+}
+
+.communities {
+  grid-area: communities;
+}
+
+.channels {
+  grid-area: channels;
+}
+
+.badge {
+  grid-area: badge;
+}
+
+.members {
+  grid-area: members;
 }
 
 main {
+  grid-area: main;
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  align-self: start;
-  max-width: 20rem;
-  margin: 2rem auto;
+  min-width: 0;
+  padding: 1rem;
+  overflow-y: auto;
 }
 
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+h1 {
+  font-size: 1.2rem;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.back {
+  display: none;
+  padding: 0 0.5rem;
+  color: inherit;
+  font-size: 1.3rem;
+  text-decoration: none;
+}
+
+.hint,
+.empty {
+  opacity: 0.8;
+}
+
+.empty {
+  padding: 1rem 0.75rem;
+  border-right: 1px solid var(--color-border);
+}
+
+/* Phone: community + channel lists first, then the channel full screen */
 @media (max-width: 600px) {
   .page {
-    grid-template-columns: 1fr;
+    grid-template-columns: 4.5rem 1fr;
+    grid-template-areas:
+      'communities channels'
+      'badge badge';
   }
-}
 
-button {
-  padding: 0.5rem;
-  font: inherit;
+  main {
+    display: none;
+  }
+
+  .page.in-channel {
+    grid-template-rows: 1fr;
+    grid-template-areas: 'main main';
+  }
+
+  .in-channel main {
+    display: flex;
+  }
+
+  .in-channel .communities,
+  .in-channel .channels,
+  .in-channel .badge {
+    display: none;
+  }
+
+  .back {
+    display: block;
+  }
 }
 </style>

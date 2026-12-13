@@ -14,7 +14,7 @@ const router = createRouter({
       component: () => import('../views/LoginView.vue'),
     },
     {
-      path: '/chat',
+      path: '/chat/:communityId?/:channelId?',
       name: 'chat',
       component: () => import('../views/ChatView.vue'),
       meta: { requiresAuth: true },
