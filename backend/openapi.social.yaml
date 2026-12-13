@@ -1,0 +1,356 @@
+openapi: 3.0.3
+info:
+  title: Social service
+  version: 1.0.0
+  description: Friends management and user profile presence status microservice.
+servers:
+  - url: "http://localhost:3004"
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+  /ready:
+    get:
+      summary: Readiness probe (checks PostgreSQL connectivity)
+      responses:
+        "200":
+          description: Service is ready to handle requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ready }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /friends:
+    get:
+      summary: List current user's friends enriched with their latest status
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Friends list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [friends]
+                properties:
+                  friends:
+                    type: array
+                    items: { $ref: "#/components/schemas/FriendSummary" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /friends/{friendId}:
+    delete:
+      summary: Remove a user from the current user's friends list
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "204":
+          description: Friendship removed
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /friends/requests:
+    get:
+      summary: List friend requests for the current user
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum: [incoming, outgoing, all]
+            default: all
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, ACCEPTED, DECLINED, ALL]
+            default: PENDING
+      responses:
+        "200":
+          description: Matching friend requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests]
+                properties:
+                  requests:
+                    type: array
+                    items: { $ref: "#/components/schemas/FriendRequest" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      summary: Send a friend request to another user
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId]
+              properties:
+                targetUserId: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "201":
+          description: Friend request created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request: { $ref: "#/components/schemas/FriendRequest" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /friends/requests/{requestId}/accept:
+    post:
+      summary: Accept a pending incoming friend request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Friend request accepted and friendship created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request, friendship]
+                properties:
+                  request: { $ref: "#/components/schemas/FriendRequest" }
+                  friendship: { $ref: "#/components/schemas/Friendship" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /friends/requests/{requestId}/decline:
+    post:
+      summary: Decline a pending incoming friend request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Friend request declined
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request: { $ref: "#/components/schemas/FriendRequest" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /friends/requests/{requestId}:
+    delete:
+      summary: Cancel a pending outgoing friend request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "204":
+          description: Friend request cancelled
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /status:
+    get:
+      summary: Fetch profile statuses for up to 100 users in one batch request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: userIds
+          in: query
+          required: true
+          description: Comma-separated list of user IDs (1 to 100)
+          schema: { type: string, example: "user-1,user-2" }
+      responses:
+        "200":
+          description: Deduplicated list of user statuses (defaults to OFFLINE for unknown users)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [statuses]
+                properties:
+                  statuses:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserStatus" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /status/me:
+    get:
+      summary: Get the authenticated user's profile status
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Current user's status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+    put:
+      summary: Replace the authenticated user's presence status and custom status
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: "#/components/schemas/PresenceStatus" }
+                customStatus: { type: string, maxLength: 128, nullable: true }
+      responses:
+        "200":
+          description: Updated user status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserStatus" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+    patch:
+      summary: Partially update the authenticated user's status or custom status
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: "#/components/schemas/PresenceStatus" }
+                customStatus: { type: string, maxLength: 128, nullable: true }
+      responses:
+        "200":
+          description: Updated user status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserStatus" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /status/{userId}:
+    get:
+      summary: Get another user's profile status
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Target user's status (defaults to OFFLINE if never set)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserStatus" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    PresenceStatus:
+      type: string
+      enum: [ONLINE, IDLE, DND, OFFLINE]
+
+    UserStatus:
+      type: object
+      required: [userId, status, customStatus, updatedAt]
+      properties:
+        userId: { type: string }
+        status: { $ref: "#/components/schemas/PresenceStatus" }
+        customStatus: { type: string, maxLength: 128, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+
+    FriendRequest:
+      type: object
+      required: [id, requesterId, addresseeId, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        requesterId: { type: string }
+        addresseeId: { type: string }
+        status: { type: string, enum: [PENDING, ACCEPTED, DECLINED] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Friendship:
+      type: object
+      required: [id, userAId, userBId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        userAId: { type: string }
+        userBId: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    FriendSummary:
+      type: object
+      required: [userId, since, status, customStatus, statusUpdatedAt]
+      properties:
+        userId: { type: string }
+        since: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/PresenceStatus" }
+        customStatus: { type: string, maxLength: 128, nullable: true }
+        statusUpdatedAt: { type: string, format: date-time, nullable: true }
+
+    Problem:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, example: "about:blank" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string }
+        details: {}
+
+  responses:
+    Problem:
+      description: RFC 7807 error response
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
