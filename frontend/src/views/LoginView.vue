@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { useSessionStore } from '../stores/session'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useSessionStore, authUrl } from '../stores/session'
 import ThemePicker from '../components/ThemePicker.vue'
 
 const session = useSessionStore()
 const router = useRouter()
+const route = useRoute()
 
 const registering = ref(false)
 const username = ref('')
@@ -19,6 +20,36 @@ function show(text: string, isError = false) {
   message.value = text
   failed.value = isError
 }
+
+const googleErrors: Record<string, string> = {
+  refused: 'Connexion avec Google annulée.',
+  email_taken: 'Un compte existe déjà avec cet e-mail, connecte-toi avec ton mot de passe.',
+}
+
+function signInWithGoogle() {
+  sessionStorage.setItem('google_sign_in', 'started')
+  window.location.assign(`${authUrl}/auth/google/login`)
+}
+
+onMounted(async () => {
+  const params = new URLSearchParams(route.hash.slice(1))
+  const token = params.get('token')
+  const refreshToken = params.get('refresh_token')
+  const error = params.get('error')
+  if (!token && !error) return
+
+  const expected = sessionStorage.getItem('google_sign_in') === 'started'
+  sessionStorage.removeItem('google_sign_in')
+  await router.replace({ hash: '' })
+  if (!expected) return
+
+  if (token && refreshToken) {
+    session.save({ token, refresh_token: refreshToken })
+    await router.replace('/chat')
+  } else {
+    show(googleErrors[error ?? ''] ?? 'Connexion avec Google impossible.', true)
+  }
+})
 
 async function submit() {
   loading.value = true
@@ -69,6 +100,8 @@ async function submit() {
       </label>
       <button :disabled="loading">{{ registering ? "S'inscrire" : 'Se connecter' }}</button>
     </form>
+
+    <button type="button" @click="signInWithGoogle">Se connecter avec Google</button>
 
     <p :role="failed ? 'alert' : 'status'">{{ message }}</p>
 

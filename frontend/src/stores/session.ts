@@ -108,5 +108,5 @@ export const useSessionStore = defineStore('session', () => {
     return true
   }
 
-  return { token, userId, username, avatarUrl, loggedIn, register, login, logout, setStatus, authFetch, loadProfile }
+  return { token, userId, username, avatarUrl, loggedIn, save, register, login, logout, setStatus, authFetch, loadProfile }
 })
