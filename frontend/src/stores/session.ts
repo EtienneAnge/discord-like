@@ -83,7 +83,7 @@ export const useSessionStore = defineStore('session', () => {
     const send = () =>
       fetch(url, {
         ...options,
-        headers: { ...options.headers, authorization: `Bearer ${token.value}`, 'x-user-id': userId.value },
+        headers: { ...options.headers, authorization: `Bearer ${token.value}` },
       })
     let response = await send()
     if (response.status === 401 && (await refresh())) response = await send()
