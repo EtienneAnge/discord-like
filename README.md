@@ -1,5 +1,7 @@
 # Discord like web app (Micro-service and frontend project)
 
+Design documents (architecture, ADRs, user stories, implementation plan, API specs): see [docs/](docs/README.md).
+
 ## Frontend
 Vue 3 app: sign up and sign in (email or Google), profile, communities and text channels, member list with status, friends, light and dark themes.
 
