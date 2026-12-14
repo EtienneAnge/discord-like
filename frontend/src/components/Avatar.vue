@@ -26,7 +26,8 @@ span {
 span {
   display: grid;
   place-items: center;
-  background: lightgray;
+  background: var(--color-avatar);
+  color: var(--color-heading);
   font-weight: bold;
 }
 </style>

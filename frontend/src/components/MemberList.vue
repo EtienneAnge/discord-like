@@ -39,7 +39,7 @@ const offline = computed(() => props.members.filter((member) => !member.online))
 <style scoped>
 aside {
   padding: 1rem;
-  border-left: 1px solid lightgray;
+  border-left: 1px solid var(--color-border);
   overflow-y: auto;
 }
 
@@ -77,12 +77,12 @@ li {
   bottom: -0.1rem;
   width: 0.7rem;
   height: 0.7rem;
-  border: 2px solid white;
+  border: 2px solid var(--color-background);
   border-radius: 50%;
-  background: gray;
+  background: var(--color-offline);
 }
 
 .dot.on {
-  background: green;
+  background: var(--color-online);
 }
 </style>

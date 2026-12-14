@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
+import ThemePicker from '../components/ThemePicker.vue'
 
 const session = useSessionStore()
 const router = useRouter()
@@ -43,6 +44,7 @@ async function submit() {
 
 <template>
   <main>
+    <ThemePicker class="theme" />
     <h1>{{ registering ? 'Inscription' : 'Connexion' }}</h1>
 
     <form @submit.prevent="submit">
@@ -95,5 +97,9 @@ input,
 button {
   padding: 0.5rem;
   font: inherit;
+}
+
+.theme {
+  align-self: flex-end;
 }
 </style>
