@@ -16,11 +16,11 @@ const messageBody = z.object({
     .refine((content) => !content.includes("\u0000"), "Content must not contain null characters"),
 });
 
-// Un identifiant de channel qui n'est pas un UUID ne peut désigner aucun channel : 404,
-// comme community pour GET /channels/:id. On évite aussi d'appeler community pour rien.
-function parseChannelId(value: string): string {
+// Un identifiant qui n'est pas un UUID ne peut désigner aucun channel ni aucun message : 404,
+// comme community pour GET /channels/:id. On évite aussi d'interroger community ou la base pour rien.
+function parseId(value: string, notFoundDetail: string): string {
   const result = z.uuid().safeParse(value);
-  if (!result.success) throw new HttpError(404, "Channel not found");
+  if (!result.success) throw new HttpError(404, notFoundDetail);
   return result.data;
 }
 
@@ -33,6 +33,7 @@ function accessToken(req: Request): string {
 
 // Le paramètre :channelId est défini dans app.ts, au montage du routeur.
 type ChannelParams = { channelId: string };
+type MessageParams = ChannelParams & { messageId: string };
 
 // Monté sur /channels/:channelId/messages, derrière verifyJwt.
 // mergeParams : sans cette option, le routeur ne verrait pas :channelId, défini dans app.ts.
@@ -41,7 +42,7 @@ export function messageRouter(messages: MessageService): Router {
   const router = Router({ mergeParams: true });
 
   router.post<"/", ChannelParams>("/", async (req, res) => {
-    const channelId = parseChannelId(req.params.channelId);
+    const channelId = parseId(req.params.channelId, "Channel not found");
     // .parse lève une ZodError si le corps est invalide : le gestionnaire d'erreurs répond 400.
     // On valide avant d'appeler community, pour ne pas faire d'appel réseau inutile.
     const { content } = messageBody.parse(req.body);
@@ -54,6 +55,25 @@ export function messageRouter(messages: MessageService): Router {
     });
 
     res.status(201).json(message);
+  });
+
+  // Modifier le contenu d'un message. Seul le contenu change : l'auteur, le channel et la date
+  // d'envoi restent ceux d'origine, et editedAt indique au frontend d'afficher « (modifié) ».
+  router.patch<"/:messageId", MessageParams>("/:messageId", async (req, res) => {
+    const channelId = parseId(req.params.channelId, "Channel not found");
+    const messageId = parseId(req.params.messageId, "Message not found");
+    // Mêmes règles de contenu qu'à l'envoi.
+    const { content } = messageBody.parse(req.body);
+
+    const message = await messages.edit({
+      channelId,
+      messageId,
+      userId: res.locals.userId,
+      content,
+      accessToken: accessToken(req),
+    });
+
+    res.json(message);
   });
 
   return router;

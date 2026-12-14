@@ -29,6 +29,17 @@ function setup(membership = createFakeMembership({ memberOf: [channelId] })) {
   return { app, repository, membership, events };
 }
 
+// Contenus refusés, à l'envoi comme à la modification (mêmes règles).
+const invalidBodies = [
+  ["aucun corps", undefined],
+  ["pas de champ content", {}],
+  ["un contenu vide", { content: "" }],
+  ["un contenu fait uniquement d'espaces", { content: " \n\t " }],
+  ["un contenu qui n'est pas du texte", { content: 42 }],
+  ["un contenu de plus de 4000 caractères", { content: "a".repeat(4001) }],
+  ["un caractère nul, refusé par PostgreSQL", { content: "a\u0000b" }],
+] as const;
+
 describe("POST /channels/:channelId/messages", () => {
   it("répond 201 avec le message enregistré, écrit par l'utilisateur du token", async () => {
     const { app, repository } = setup();
@@ -105,15 +116,7 @@ describe("POST /channels/:channelId/messages", () => {
     expect(response.status).toBe(201);
   });
 
-  it.each([
-    ["aucun corps", undefined],
-    ["pas de champ content", {}],
-    ["un contenu vide", { content: "" }],
-    ["un contenu fait uniquement d'espaces", { content: " \n\t " }],
-    ["un contenu qui n'est pas du texte", { content: 42 }],
-    ["un contenu de plus de 4000 caractères", { content: "a".repeat(4001) }],
-    ["un caractère nul, refusé par PostgreSQL", { content: "a\u0000b" }],
-  ])("répond 400 pour %s, sans appeler community ni rien enregistrer", async (_case, body) => {
+  it.each(invalidBodies)("répond 400 pour %s, sans appeler community ni rien enregistrer", async (_case, body) => {
     const { app, repository, membership } = setup();
 
     const response = await request(app).post(messagesUrl).set("Authorization", `Bearer ${token}`).send(body);
@@ -176,5 +179,118 @@ describe("POST /channels/:channelId/messages", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers["www-authenticate"]).toBe("Bearer");
+  });
+});
+
+describe("PATCH /channels/:channelId/messages/:messageId", () => {
+  // Un message de l'utilisateur du token, déjà présent dans `channelId`.
+  async function setupWithMessage(membership = createFakeMembership({ memberOf: [channelId] })) {
+    const context = setup(membership);
+    const original = await context.repository.create({ channelId, authorId: userId, content: "Avant" });
+    return { ...context, original, url: `${messagesUrl}/${original.id}` };
+  }
+
+  it("répond 200 avec le message modifié ; seuls le contenu et editedAt changent", async () => {
+    const { app, url, original } = await setupWithMessage();
+
+    const response = await request(app).patch(url).set("Authorization", `Bearer ${token}`).send({ content: " Après " });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id: original.id,
+      channelId,
+      authorId: userId,
+      content: "Après",
+      createdAt: original.createdAt.toISOString(),
+      editedAt: expect.any(String),
+    });
+    expect(new Date(response.body.editedAt).toISOString()).toBe(response.body.editedAt);
+  });
+
+  it("publie l'événement message.updated", async () => {
+    const { app, url, events, original } = await setupWithMessage();
+
+    await request(app).patch(url).set("Authorization", `Bearer ${token}`).send({ content: "Après" });
+
+    expect(events.published).toEqual([
+      { type: "message.updated", message: expect.objectContaining({ id: original.id, content: "Après" }) },
+    ]);
+  });
+
+  it("ignore un auteur envoyé dans le corps de la requête", async () => {
+    const { app, url } = await setupWithMessage();
+
+    const response = await request(app)
+      .patch(url)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ content: "Après", authorId: randomUUID() });
+
+    expect(response.body.authorId).toBe(userId);
+  });
+
+  it("répond 403 problem+json à un membre du channel qui n'est pas l'auteur", async () => {
+    const { app, url, repository, original } = await setupWithMessage();
+
+    const response = await request(app)
+      .patch(url)
+      .set("Authorization", `Bearer ${auth.tokenFor(randomUUID())}`)
+      .send({ content: "Piraté" });
+
+    expect(response.status).toBe(403);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.body.detail).toBe("Only the author can edit this message");
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it.each(invalidBodies)("répond 400 pour %s, sans rien modifier", async (_case, body) => {
+    const { app, url, repository, original } = await setupWithMessage();
+
+    const response = await request(app).patch(url).set("Authorization", `Bearer ${token}`).send(body);
+
+    expect(response.status).toBe(400);
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("répond 404 Message not found si l'identifiant du message n'est pas un UUID", async () => {
+    const { app, membership } = await setupWithMessage();
+
+    const response = await request(app)
+      .patch(`${messagesUrl}/pas-un-uuid`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ content: "Après" });
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Message not found");
+    expect(membership.calls).toEqual([]);
+  });
+
+  it("répond 404 Message not found pour un message inexistant", async () => {
+    const { app } = await setupWithMessage();
+
+    const response = await request(app)
+      .patch(`${messagesUrl}/${randomUUID()}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ content: "Après" });
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Message not found");
+  });
+
+  it("répond 404 Channel not found si l'utilisateur n'est plus membre du channel", async () => {
+    const { app, url, repository, original } = await setupWithMessage(createFakeMembership({ memberOf: [] }));
+
+    const response = await request(app).patch(url).set("Authorization", `Bearer ${token}`).send({ content: "Après" });
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Channel not found");
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("refuse une requête sans token", async () => {
+    const { app, url } = await setupWithMessage();
+
+    const response = await request(app).patch(url).send({ content: "Après" });
+
+    expect(response.status).toBe(401);
   });
 });

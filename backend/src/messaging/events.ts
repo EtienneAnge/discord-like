@@ -2,8 +2,9 @@ import type { Logger } from "pino";
 import type { Message } from "./messages/messages.repository.js";
 
 // Ce qui s'est passé sur un message, annoncé au reste du système une fois enregistré en base.
-// Les étapes suivantes ajouteront message.updated et message.deleted.
-export type MessageEvent = { type: "message.created"; message: Message };
+// L'événement contient le message tel qu'il est maintenant (après modification pour message.updated).
+// L'étape suivante ajoutera message.deleted.
+export type MessageEvent = { type: "message.created" | "message.updated"; message: Message };
 
 // Le service publie ses événements sans savoir qui les reçoit.
 // Aujourd'hui ils ne vont que dans les logs ; le futur service temps réel (WebSocket)
