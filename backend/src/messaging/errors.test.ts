@@ -21,6 +21,9 @@ function buildApp(lines: string[] = []) {
   app.get("/unexpected-error", async () => {
     throw new Error("password authentication failed for user messaging");
   });
+  app.get("/unauthorized-error", () => {
+    throw new HttpError(401, "Invalid or expired token");
+  });
   app.get("/dependency-error", () => {
     throw new HttpError(503, "Community service unavailable", {
       cause: new Error("connect ECONNREFUSED 127.0.0.1:3001"),
@@ -44,6 +47,19 @@ describe("errorHandler", () => {
       status: 403,
       detail: "Only the author can edit this message",
     });
+  });
+
+  it("ajoute l'en-tête WWW-Authenticate à une HttpError 401, comme verifyJwt", async () => {
+    const response = await request(buildApp()).get("/unauthorized-error");
+
+    expect(response.status).toBe(401);
+    expect(response.headers["www-authenticate"]).toBe("Bearer");
+  });
+
+  it("n'ajoute pas WWW-Authenticate aux autres HttpError", async () => {
+    const response = await request(buildApp()).get("/http-error");
+
+    expect(response.headers["www-authenticate"]).toBeUndefined();
   });
 
   it("répond 400 en nommant le champ invalide quand la validation zod échoue", async () => {

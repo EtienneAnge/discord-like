@@ -34,6 +34,8 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     // Un 5xx « attendu » (ex. service community injoignable) signale quand même une panne :
     // on le journalise avec sa cause pour pouvoir enquêter.
     if (error.status >= 500) req.log.error(error, "dependency failure");
+    // Une réponse 401 doit dire au client comment s'authentifier (RFC 9110), comme verifyJwt.
+    if (error.status === 401) res.set("WWW-Authenticate", "Bearer");
     return problem(res, error.status, error.detail);
   }
 
