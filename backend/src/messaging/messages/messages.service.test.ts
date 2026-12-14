@@ -196,3 +196,108 @@ describe("MessageService.edit", () => {
     expect(repository.all()).toEqual([original]);
   });
 });
+
+describe("MessageService.delete", () => {
+  // Un message d'`authorId` déjà présent dans `channelId`.
+  async function setupWithMessage(membership = createFakeMembership({ memberOf: [channelId] })) {
+    const context = setup(membership);
+    const original = await context.repository.create({ channelId, authorId, content: "À supprimer" });
+    return { ...context, original };
+  }
+
+  it("supprime le message de son auteur : il n'est plus jamais trouvé", async () => {
+    const { service, repository, original } = await setupWithMessage();
+
+    await service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    expect(await repository.findById(original.id)).toBeNull();
+    expect(repository.all()).toEqual([]);
+  });
+
+  it("publie l'événement message.deleted avec les identifiants seulement, sans le contenu", async () => {
+    const { service, events, original } = await setupWithMessage();
+
+    await service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    expect(events.published).toEqual([{ type: "message.deleted", message: { id: original.id, channelId } }]);
+  });
+
+  it("vérifie l'appartenance au channel avec le token de l'utilisateur", async () => {
+    const { service, membership, original } = await setupWithMessage();
+
+    await service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    expect(membership.calls).toEqual([{ channelId, accessToken }]);
+  });
+
+  it("refuse avec une 403 un membre qui n'est pas l'auteur, sans rien supprimer ni publier", async () => {
+    const { service, repository, events, original } = await setupWithMessage();
+
+    const deleting = service.delete({ channelId, messageId: original.id, userId: randomUUID(), accessToken });
+
+    await expect(deleting).rejects.toMatchObject({ status: 403, detail: "Only the author can delete this message" });
+    expect(repository.all()).toEqual([original]);
+    expect(events.published).toEqual([]);
+  });
+
+  it("répond la même 404 Channel not found à un non-membre, que le message existe ou non", async () => {
+    const { service, repository, original } = await setupWithMessage(createFakeMembership({ memberOf: [] }));
+
+    for (const messageId of [original.id, randomUUID()]) {
+      const deleting = service.delete({ channelId, messageId, userId: authorId, accessToken });
+      await expect(deleting).rejects.toMatchObject({ status: 404, detail: "Channel not found" });
+    }
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("répond 404 Message not found pour un message inexistant", async () => {
+    const { service } = await setupWithMessage();
+
+    const deleting = service.delete({ channelId, messageId: randomUUID(), userId: authorId, accessToken });
+
+    await expect(deleting).rejects.toMatchObject({ status: 404, detail: "Message not found" });
+  });
+
+  it("répond 404 Message not found à la deuxième suppression du même message", async () => {
+    const { service, events, original } = await setupWithMessage();
+    await service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    const deletingAgain = service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    await expect(deletingAgain).rejects.toMatchObject({ status: 404, detail: "Message not found" });
+    expect(events.published).toHaveLength(1);
+  });
+
+  it("répond 404 Message not found si le message est dans un autre channel que celui de l'URL", async () => {
+    const otherChannelId = randomUUID();
+    const { service, repository, original } = await setupWithMessage(
+      createFakeMembership({ memberOf: [channelId, otherChannelId] }),
+    );
+
+    const deleting = service.delete({ channelId: otherChannelId, messageId: original.id, userId: authorId, accessToken });
+
+    await expect(deleting).rejects.toMatchObject({ status: 404, detail: "Message not found" });
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("répond 404 si le message est supprimé par une autre requête au même moment", async () => {
+    const { service, repository, events, original } = await setupWithMessage();
+    // Simule l'autre requête qui a supprimé le message entre la lecture et la suppression.
+    repository.softDelete = async () => false;
+
+    const deleting = service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    await expect(deleting).rejects.toMatchObject({ status: 404, detail: "Message not found" });
+    expect(events.published).toEqual([]);
+  });
+
+  it("laisse remonter une panne du service community, sans rien supprimer", async () => {
+    const outage = new HttpError(503, "Community service unavailable");
+    const { service, repository, original } = await setupWithMessage(createFakeMembership({ error: outage }));
+
+    const deleting = service.delete({ channelId, messageId: original.id, userId: authorId, accessToken });
+
+    await expect(deleting).rejects.toBe(outage);
+    expect(repository.all()).toEqual([original]);
+  });
+});

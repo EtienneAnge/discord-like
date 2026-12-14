@@ -294,3 +294,81 @@ describe("PATCH /channels/:channelId/messages/:messageId", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("DELETE /channels/:channelId/messages/:messageId", () => {
+  // Un message de l'utilisateur du token, déjà présent dans `channelId`.
+  async function setupWithMessage(membership = createFakeMembership({ memberOf: [channelId] })) {
+    const context = setup(membership);
+    const original = await context.repository.create({ channelId, authorId: userId, content: "À supprimer" });
+    return { ...context, original, url: `${messagesUrl}/${original.id}` };
+  }
+
+  it("répond 204 sans corps, et le message disparaît", async () => {
+    const { app, url, repository } = await setupWithMessage();
+
+    const response = await request(app).delete(url).set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(204);
+    expect(response.text).toBe("");
+    expect(repository.all()).toEqual([]);
+  });
+
+  it("publie l'événement message.deleted", async () => {
+    const { app, url, events, original } = await setupWithMessage();
+
+    await request(app).delete(url).set("Authorization", `Bearer ${token}`);
+
+    expect(events.published).toEqual([{ type: "message.deleted", message: { id: original.id, channelId } }]);
+  });
+
+  it("répond 404 si on supprime deux fois, ou si on modifie un message supprimé", async () => {
+    const { app, url } = await setupWithMessage();
+    await request(app).delete(url).set("Authorization", `Bearer ${token}`);
+
+    const deletedAgain = await request(app).delete(url).set("Authorization", `Bearer ${token}`);
+    const edited = await request(app).patch(url).set("Authorization", `Bearer ${token}`).send({ content: "Revenu" });
+
+    expect(deletedAgain.status).toBe(404);
+    expect(edited.status).toBe(404);
+  });
+
+  it("répond 403 problem+json à un membre du channel qui n'est pas l'auteur", async () => {
+    const { app, url, repository, original } = await setupWithMessage();
+
+    const response = await request(app).delete(url).set("Authorization", `Bearer ${auth.tokenFor(randomUUID())}`);
+
+    expect(response.status).toBe(403);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.body.detail).toBe("Only the author can delete this message");
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("répond 404 Message not found si l'identifiant du message n'est pas un UUID, sans appeler community", async () => {
+    const { app, membership } = await setupWithMessage();
+
+    const response = await request(app).delete(`${messagesUrl}/pas-un-uuid`).set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Message not found");
+    expect(membership.calls).toEqual([]);
+  });
+
+  it("répond 404 Channel not found si l'utilisateur n'est plus membre du channel", async () => {
+    const { app, url, repository, original } = await setupWithMessage(createFakeMembership({ memberOf: [] }));
+
+    const response = await request(app).delete(url).set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Channel not found");
+    expect(repository.all()).toEqual([original]);
+  });
+
+  it("refuse une requête sans token", async () => {
+    const { app, url, repository, original } = await setupWithMessage();
+
+    const response = await request(app).delete(url);
+
+    expect(response.status).toBe(401);
+    expect(repository.all()).toEqual([original]);
+  });
+});

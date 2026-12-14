@@ -16,7 +16,7 @@ export interface AppDependencies {
   // Middleware partagé du service auth (src/middlewares/verifyJwt.ts) : vérifie le token
   // et place l'identifiant de l'utilisateur dans res.locals.userId, ou répond 401.
   verifyJwt: RequestHandler;
-  // Les règles métier des messages (envoi, et plus tard modification et suppression).
+  // Les règles métier des messages : envoi, modification, suppression.
   messages: MessageService;
   // Optionnel : les tests reçoivent ainsi un registre de métriques neuf et isolé.
   metrics?: Metrics;

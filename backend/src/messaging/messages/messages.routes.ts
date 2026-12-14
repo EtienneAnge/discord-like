@@ -76,5 +76,16 @@ export function messageRouter(messages: MessageService): Router {
     res.json(message);
   });
 
+  // Supprimer un message. 204 : la suppression a réussi et il n'y a rien à renvoyer.
+  // Supprimer une deuxième fois répond 404 : pour l'API, un message supprimé n'existe plus.
+  router.delete<"/:messageId", MessageParams>("/:messageId", async (req, res) => {
+    const channelId = parseId(req.params.channelId, "Channel not found");
+    const messageId = parseId(req.params.messageId, "Message not found");
+
+    await messages.delete({ channelId, messageId, userId: res.locals.userId, accessToken: accessToken(req) });
+
+    res.status(204).end();
+  });
+
   return router;
 }

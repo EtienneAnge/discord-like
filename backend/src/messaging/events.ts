@@ -2,9 +2,12 @@ import type { Logger } from "pino";
 import type { Message } from "./messages/messages.repository.js";
 
 // Ce qui s'est passé sur un message, annoncé au reste du système une fois enregistré en base.
-// L'événement contient le message tel qu'il est maintenant (après modification pour message.updated).
-// L'étape suivante ajoutera message.deleted.
-export type MessageEvent = { type: "message.created" | "message.updated"; message: Message };
+export type MessageEvent =
+  // Le message tel qu'il est maintenant (après modification pour message.updated).
+  | { type: "message.created" | "message.updated"; message: Message }
+  // Seulement les identifiants : le contenu d'un message supprimé ne doit plus circuler nulle part.
+  // Ils suffisent au frontend pour retirer le message de l'écran.
+  | { type: "message.deleted"; message: Pick<Message, "id" | "channelId"> };
 
 // Le service publie ses événements sans savoir qui les reçoit.
 // Aujourd'hui ils ne vont que dans les logs ; le futur service temps réel (WebSocket)

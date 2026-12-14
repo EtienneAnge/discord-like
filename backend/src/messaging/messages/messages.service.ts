@@ -21,10 +21,19 @@ export interface EditMessageInput {
   accessToken: string;
 }
 
+export interface DeleteMessageInput {
+  channelId: string;
+  messageId: string;
+  // L'utilisateur du token : seul l'auteur du message a le droit de le supprimer.
+  userId: string;
+  accessToken: string;
+}
+
 // Les routes dépendent de cette interface : leurs tests peuvent fournir n'importe quelle version.
 export interface MessageService {
   send(input: SendMessageInput): Promise<Message>;
   edit(input: EditMessageInput): Promise<Message>;
+  delete(input: DeleteMessageInput): Promise<void>;
 }
 
 export interface MessageServiceDependencies {
@@ -89,6 +98,22 @@ export function createMessageService({
 
       events.publish({ type: "message.updated", message: updated });
       return updated;
+    },
+
+    // Mêmes vérifications, dans le même ordre et pour les mêmes raisons que pour edit.
+    async delete({ channelId, messageId, userId, accessToken }) {
+      await assertChannelMember(channelId, accessToken);
+      const message = await findInChannel(messageId, channelId);
+
+      if (message.authorId !== userId) {
+        throw new HttpError(403, "Only the author can delete this message");
+      }
+
+      // Suppression « douce » : le message reste en base avec une date de suppression,
+      // mais plus aucune route ne le renvoie. false s'il vient d'être supprimé par une autre requête.
+      if (!(await repository.softDelete(messageId))) throw new HttpError(404, "Message not found");
+
+      events.publish({ type: "message.deleted", message: { id: message.id, channelId: message.channelId } });
     },
   };
 }
