@@ -372,3 +372,128 @@ describe("DELETE /channels/:channelId/messages/:messageId", () => {
     expect(repository.all()).toEqual([original]);
   });
 });
+
+describe("GET /channels/:channelId/messages", () => {
+  // `count` messages déjà envoyés dans `channelId`, renvoyés dans l'ordre d'envoi.
+  async function setupWithMessages(count: number, membership = createFakeMembership({ memberOf: [channelId] })) {
+    const context = setup(membership);
+    const sent = [];
+    for (let i = 1; i <= count; i++) {
+      sent.push(await context.repository.create({ channelId, authorId: userId, content: `Message ${i}` }));
+    }
+    return { ...context, sent };
+  }
+
+  const get = (app: ReturnType<typeof createApp>, query = "") =>
+    request(app).get(`${messagesUrl}${query}`).set("Authorization", `Bearer ${token}`);
+
+  it("renvoie par défaut les 50 messages les plus récents et le curseur de la suite", async () => {
+    const { app, sent } = await setupWithMessages(51);
+
+    const response = await get(app);
+
+    expect(response.status).toBe(200);
+    expect(response.body.messages).toHaveLength(50);
+    expect(response.body.messages[0].id).toBe(sent[50]!.id);
+    expect(response.body.nextCursor).toBe(sent[1]!.id);
+  });
+
+  it("renvoie les messages au même format qu'à l'envoi, dates en ISO 8601", async () => {
+    const { app, sent } = await setupWithMessages(1);
+
+    const response = await get(app);
+
+    expect(response.body).toEqual({
+      messages: [{ ...sent[0], createdAt: sent[0]!.createdAt.toISOString() }],
+      nextCursor: null,
+    });
+  });
+
+  it("parcourt tout l'historique page par page, du plus récent au plus ancien", async () => {
+    const { app, sent } = await setupWithMessages(5);
+    const seen: string[] = [];
+
+    let response = await get(app, "?limit=2");
+    seen.push(...response.body.messages.map((m: { id: string }) => m.id));
+    while (response.body.nextCursor !== null) {
+      response = await get(app, `?limit=2&before=${response.body.nextCursor}`);
+      seen.push(...response.body.messages.map((m: { id: string }) => m.id));
+    }
+
+    expect(seen).toEqual(sent.toReversed().map((m) => m.id));
+  });
+
+  it("renvoie une page vide pour un channel sans message", async () => {
+    const { app } = await setupWithMessages(0);
+
+    const response = await get(app);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ messages: [], nextCursor: null });
+  });
+
+  it("ne renvoie pas les messages supprimés", async () => {
+    const { app, sent } = await setupWithMessages(2);
+    await request(app).delete(`${messagesUrl}/${sent[1]!.id}`).set("Authorization", `Bearer ${token}`);
+
+    const response = await get(app);
+
+    expect(response.body.messages.map((m: { id: string }) => m.id)).toEqual([sent[0]!.id]);
+  });
+
+  it.each([
+    ["limit=0", "?limit=0"],
+    ["limit=101", "?limit=101"],
+    ["limit=abc", "?limit=abc"],
+    ["limit=1.5", "?limit=1.5"],
+    ["limit vide", "?limit="],
+    ["before qui n'est pas un UUID", "?before=pas-un-uuid"],
+  ])("répond 400 problem+json pour %s, sans appeler community", async (_case, query) => {
+    const { app, membership } = await setupWithMessages(1);
+
+    const response = await get(app, query);
+
+    expect(response.status).toBe(400);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(membership.calls).toEqual([]);
+  });
+
+  it("accepte limit=100", async () => {
+    const { app } = await setupWithMessages(1);
+
+    expect((await get(app, "?limit=100")).status).toBe(200);
+  });
+
+  it("répond 404 Channel not found si l'utilisateur n'est pas membre du channel", async () => {
+    const { app } = await setupWithMessages(1, createFakeMembership({ memberOf: [] }));
+
+    const response = await get(app);
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe("Channel not found");
+  });
+
+  it("répond 404 si l'identifiant du channel n'est pas un UUID, sans appeler community", async () => {
+    const { app, membership } = await setupWithMessages(0);
+
+    const response = await request(app).get("/channels/pas-un-uuid/messages").set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(membership.calls).toEqual([]);
+  });
+
+  it("répond 503 si le service community est injoignable", async () => {
+    const { app } = await setupWithMessages(
+      1,
+      createFakeMembership({ error: new HttpError(503, "Community service unavailable") }),
+    );
+
+    expect((await get(app)).status).toBe(503);
+  });
+
+  it("refuse une requête sans token", async () => {
+    const { app } = await setupWithMessages(1);
+
+    expect((await request(app).get(messagesUrl)).status).toBe(401);
+  });
+});

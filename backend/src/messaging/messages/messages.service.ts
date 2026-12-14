@@ -29,11 +29,27 @@ export interface DeleteMessageInput {
   accessToken: string;
 }
 
+export interface HistoryInput {
+  channelId: string;
+  accessToken: string;
+  // Identifiant du dernier message déjà reçu ; absent pour la première page (les plus récents).
+  before?: string | undefined;
+  limit: number;
+}
+
+// Une page d'historique, du message le plus récent au plus ancien.
+export interface HistoryPage {
+  messages: Message[];
+  // À renvoyer dans `before` pour obtenir la page suivante ; null quand il n'y a plus rien avant.
+  nextCursor: string | null;
+}
+
 // Les routes dépendent de cette interface : leurs tests peuvent fournir n'importe quelle version.
 export interface MessageService {
   send(input: SendMessageInput): Promise<Message>;
   edit(input: EditMessageInput): Promise<Message>;
   delete(input: DeleteMessageInput): Promise<void>;
+  history(input: HistoryInput): Promise<HistoryPage>;
 }
 
 export interface MessageServiceDependencies {
@@ -114,6 +130,20 @@ export function createMessageService({
       if (!(await repository.softDelete(messageId))) throw new HttpError(404, "Message not found");
 
       events.publish({ type: "message.deleted", message: { id: message.id, channelId: message.channelId } });
+    },
+
+    async history({ channelId, accessToken, before, limit }) {
+      await assertChannelMember(channelId, accessToken);
+
+      // On demande un message de plus que nécessaire : s'il revient, c'est qu'il reste des messages
+      // plus anciens. On ne le renvoie pas, il sera le premier de la page suivante.
+      // Ça évite au frontend un dernier appel qui reviendrait vide.
+      const rows = await repository.listByChannel(channelId, { before, limit: limit + 1 });
+      const messages = rows.slice(0, limit);
+      const hasMore = rows.length > limit;
+
+      // Le curseur est l'identifiant du plus ancien message de la page : la page suivante commence juste avant.
+      return { messages, nextCursor: hasMore ? messages.at(-1)!.id : null };
     },
   };
 }

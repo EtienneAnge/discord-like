@@ -301,3 +301,73 @@ describe("MessageService.delete", () => {
     expect(repository.all()).toEqual([original]);
   });
 });
+
+describe("MessageService.history", () => {
+  // `count` messages déjà envoyés dans `channelId`, renvoyés dans l'ordre d'envoi.
+  async function setupWithMessages(count: number, membership = createFakeMembership({ memberOf: [channelId] })) {
+    const context = setup(membership);
+    const sent = [];
+    for (let i = 1; i <= count; i++) {
+      sent.push(await context.repository.create({ channelId, authorId, content: `Message ${i}` }));
+    }
+    return { ...context, sent };
+  }
+
+  it("renvoie les messages du plus récent au plus ancien, sans curseur quand tout tient dans la page", async () => {
+    const { service, sent } = await setupWithMessages(3);
+
+    const page = await service.history({ channelId, accessToken, limit: 10 });
+
+    expect(page).toEqual({ messages: sent.toReversed(), nextCursor: null });
+  });
+
+  it("s'arrête à `limit` messages et donne le curseur de la page suivante", async () => {
+    const { service, sent } = await setupWithMessages(5);
+
+    const page = await service.history({ channelId, accessToken, limit: 2 });
+
+    expect(page).toEqual({ messages: [sent[4], sent[3]], nextCursor: sent[3]!.id });
+  });
+
+  it("ne donne pas de curseur quand il reste exactement `limit` messages", async () => {
+    // Le message en plus demandé à la base n'existe pas : inutile d'annoncer une page vide.
+    const { service, sent } = await setupWithMessages(2);
+
+    const page = await service.history({ channelId, accessToken, limit: 2 });
+
+    expect(page).toEqual({ messages: sent.toReversed(), nextCursor: null });
+  });
+
+  it("reprend juste avant le curseur reçu", async () => {
+    const { service, sent } = await setupWithMessages(5);
+    const first = await service.history({ channelId, accessToken, limit: 2 });
+
+    const second = await service.history({ channelId, accessToken, before: first.nextCursor!, limit: 2 });
+
+    expect(second).toEqual({ messages: [sent[2], sent[1]], nextCursor: sent[1]!.id });
+  });
+
+  it("vérifie l'appartenance au channel avec le token de l'utilisateur", async () => {
+    const { service, membership } = await setupWithMessages(1);
+
+    await service.history({ channelId, accessToken, limit: 10 });
+
+    expect(membership.calls).toEqual([{ channelId, accessToken }]);
+  });
+
+  it("refuse un non-membre avec une 404 Channel not found", async () => {
+    const { service } = await setupWithMessages(1, createFakeMembership({ memberOf: [] }));
+
+    await expect(service.history({ channelId, accessToken, limit: 10 })).rejects.toMatchObject({
+      status: 404,
+      detail: "Channel not found",
+    });
+  });
+
+  it("laisse remonter une panne du service community", async () => {
+    const outage = new HttpError(503, "Community service unavailable");
+    const { service } = await setupWithMessages(1, createFakeMembership({ error: outage }));
+
+    await expect(service.history({ channelId, accessToken, limit: 10 })).rejects.toBe(outage);
+  });
+});

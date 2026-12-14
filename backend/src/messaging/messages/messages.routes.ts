@@ -16,6 +16,14 @@ const messageBody = z.object({
     .refine((content) => !content.includes("\u0000"), "Content must not contain null characters"),
 });
 
+// Paramètres de l'historique, lus dans l'URL (?limit=…&before=…), donc toujours reçus en texte :
+// z.coerce les convertit en nombre. Au-delà de 100, une seule réponse deviendrait trop lourde
+// (jusqu'à 4000 caractères par message) et la base travaillerait pour rien.
+const historyQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  before: z.uuid().optional(),
+});
+
 // Un identifiant qui n'est pas un UUID ne peut désigner aucun channel ni aucun message : 404,
 // comme community pour GET /channels/:id. On évite aussi d'interroger community ou la base pour rien.
 function parseId(value: string, notFoundDetail: string): string {
@@ -40,6 +48,15 @@ type MessageParams = ChannelParams & { messageId: string };
 // TypeScript ne peut pas le deviner, d'où le type ChannelParams donné explicitement aux routes.
 export function messageRouter(messages: MessageService): Router {
   const router = Router({ mergeParams: true });
+
+  // Historique paginé par curseur : la première page sans `before`, puis `before` = nextCursor.
+  router.get<"/", ChannelParams>("/", async (req, res) => {
+    const channelId = parseId(req.params.channelId, "Channel not found");
+    // Un paramètre invalide (limit=0, before=abc…) donne une 400 qui nomme le paramètre fautif.
+    const { limit, before } = historyQuery.parse(req.query);
+
+    res.json(await messages.history({ channelId, accessToken: accessToken(req), before, limit }));
+  });
 
   router.post<"/", ChannelParams>("/", async (req, res) => {
     const channelId = parseId(req.params.channelId, "Channel not found");
