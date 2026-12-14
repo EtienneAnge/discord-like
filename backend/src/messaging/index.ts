@@ -1,3 +1,4 @@
+import { createVerifyJwt } from "../middlewares/verifyJwt.js";
 import { createLogger } from "../observability/logger.js";
 import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
@@ -14,6 +15,12 @@ const app = createApp({
   checkDatabase: async () => {
     await pool.query("SELECT 1");
   },
+  // Les clés publiques d'auth sont téléchargées une fois puis gardées en cache par le middleware.
+  verifyJwt: createVerifyJwt({
+    jwksUrl: config.AUTH_JWKS_URL,
+    issuer: config.JWT_ISSUER,
+    audience: config.JWT_AUDIENCE,
+  }),
 });
 
 const server = app.listen(config.PORT, (error) => {

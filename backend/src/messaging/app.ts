@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
@@ -9,16 +9,26 @@ export interface AppDependencies {
   logger: Logger;
   // Lève une erreur si la base de données ne répond pas.
   checkDatabase: () => Promise<void>;
+  // Middleware partagé du service auth (src/middlewares/verifyJwt.ts) : vérifie le token
+  // et place l'identifiant de l'utilisateur dans res.locals.userId, ou répond 401.
+  verifyJwt: RequestHandler;
   // Optionnel : les tests reçoivent ainsi un registre de métriques neuf et isolé.
   metrics?: Metrics;
 }
 
 // L'application reçoit ses dépendances en paramètre au lieu de les créer elle-même :
 // les tests peuvent ainsi lui passer des versions de test (logger muet, fausse base…).
-export function createApp({ logger, checkDatabase, metrics = createMetrics("messaging") }: AppDependencies): express.Express {
+export function createApp({
+  logger,
+  checkDatabase,
+  verifyJwt,
+  metrics = createMetrics("messaging"),
+}: AppDependencies): express.Express {
   const app = express();
 
   // En premier : identifiant de corrélation, log et compteur pour chaque requête.
+  // Toutes les requêtes ont ainsi req.log, même celles qu'un middleware suivant rejette.
+  // Ce module commun à tous les services n'écrit aucun en-tête dans les logs (donc aucun token).
   app.use(observability({ logger, metrics }));
 
   app.use(helmet());
@@ -44,6 +54,10 @@ export function createApp({ logger, checkDatabase, metrics = createMetrics("mess
 
   // Métriques Prometheus, lues depuis le réseau Docker (la gateway ne les expose pas).
   app.get("/metrics", metricsHandler(metrics));
+
+  // Toutes les routes de messages exigent un token valide émis par le service auth.
+  // La vérification est locale (clés publiques d'auth) : aucun appel à auth par requête.
+  app.use("/channels/:channelId/messages", verifyJwt);
 
   return app;
 }

@@ -6,6 +6,11 @@ const configSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Clés publiques du service auth, pour vérifier la signature des tokens (mêmes valeurs que community).
+  AUTH_JWKS_URL: z.url().default("http://localhost:3003/auth/.well-known/jwks.json"),
+  // Un token n'est accepté que s'il a été émis par auth (iss) et pour notre API (aud).
+  JWT_ISSUER: z.string().min(1).default("auth-service"),
+  JWT_AUDIENCE: z.string().min(1).default("discord-like-api"),
 });
 
 export type Config = z.infer<typeof configSchema>;
