@@ -12,8 +12,7 @@ npm run dev
 ```
 Then open http://localhost:5173.
 
-The app calls the API through the gateway (`http://localhost:8080`). To call other addresses, set `VITE_AUTH_URL`, `VITE_COMMUNITY_URL`, `VITE_MESSAGING_URL` or `VITE_SOCIAL_URL`.
-
+The app calls the API through the gateway (`http://localhost:8080`). To use another gateway address, set `VITE_API_URL`. To call a single service directly, set `VITE_AUTH_URL`, `VITE_COMMUNITY_URL`, `VITE_MESSAGING_URL` or `VITE_SOCIAL_URL`.
 Other commands: `npm run build` (type check and production build), `npm run test:unit` (tests).
 
 
