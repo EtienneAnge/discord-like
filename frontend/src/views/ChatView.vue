@@ -4,10 +4,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
 import { isUuid, useCommunities, type Community } from '../composables/useCommunities'
 import { useMembers } from '../composables/useMembers'
+import { useMessages } from '../composables/useMessages'
 import CommunityList from '../components/CommunityList.vue'
 import ChannelList from '../components/ChannelList.vue'
 import CommunityDialog from '../components/CommunityDialog.vue'
 import MemberList from '../components/MemberList.vue'
+import MessageList from '../components/MessageList.vue'
+import MessageForm from '../components/MessageForm.vue'
 import UserBadge from '../components/UserBadge.vue'
 
 const session = useSessionStore()
@@ -29,6 +32,18 @@ const {
   createChannel,
 } = useCommunities(communityId)
 const { members, error: membersError } = useMembers(communityId)
+const {
+  messages,
+  error: messagesError,
+  loading: messagesLoading,
+  hasOlder,
+  loadOlder,
+  send,
+  edit,
+  remove,
+} = useMessages(channelId)
+
+const authors = computed(() => new Map(members.value.map((member) => [member.id, member])))
 
 const community = computed(() => communities.value.find((c) => c.id === communityId.value))
 const channel = computed(() => channels.value.find((c) => c.id === channelId.value))
@@ -96,7 +111,29 @@ onMounted(async () => {
         <h1># {{ channel.name }}</h1>
       </header>
       <p v-else class="hint">Bienvenue {{ session.username }}, choisis un salon.</p>
-      <p v-if="error || membersError" role="alert">{{ error || membersError }}</p>
+      <p v-if="error || membersError || messagesError" role="alert">
+        {{ error || membersError || messagesError }}
+      </p>
+
+      <template v-if="channel">
+        <MessageList
+          :messages="messages"
+          :authors="authors"
+          :current-user-id="session.userId"
+          :has-older="hasOlder"
+          :loading="messagesLoading"
+          :edit="edit"
+          :remove="remove"
+          @load-older="loadOlder"
+        />
+        <MessageForm
+          :key="channel.id"
+          :label="`Message dans # ${channel.name}`"
+          :placeholder="`Écrire dans # ${channel.name}`"
+          submit-label="Envoyer"
+          :submit="send"
+        />
+      </template>
     </main>
 
     <UserBadge
@@ -149,10 +186,10 @@ main {
   grid-area: main;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
   min-width: 0;
   padding: 1rem;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 header {

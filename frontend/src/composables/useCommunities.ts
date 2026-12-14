@@ -1,5 +1,8 @@
 import { ref, watch, type Ref } from 'vue'
-import { useSessionStore, communityUrl } from '../stores/session'
+import { communityUrl } from '../stores/session'
+import { apiRequest, errorMessage } from './api'
+
+export { errorMessage }
 
 export interface Community {
   id: string
@@ -20,26 +23,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && UUID.test(value)
 
-export function errorMessage(error: unknown) {
-  const offline = error instanceof TypeError || error instanceof SyntaxError
-  return offline ? 'Service indisponible.' : (error as Error).message
-}
-
 export function useCommunities(communityId: Ref<string>) {
-  const session = useSessionStore()
   const communities = ref<Community[]>([])
   const channels = ref<Channel[]>([])
   const error = ref('')
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const response = await session.authFetch(`${communityUrl}${path}`, {
-      ...init,
-      headers: init.body ? { 'content-type': 'application/json' } : {},
-    })
-    const data = response.status === 204 ? null : await response.json()
-    if (!response.ok) throw new Error(data?.detail ?? 'Erreur inattendue.')
-    return data as T
-  }
+  const request = <T>(path: string, init: RequestInit = {}) =>
+    apiRequest<T>(`${communityUrl}${path}`, init)
 
   const post = <T>(path: string, body: object) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body) })

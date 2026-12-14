@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 
 export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:3003'
 export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:3001'
+export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? 'http://localhost:3002'
 
 export const useSessionStore = defineStore('session', () => {
   const token = ref(localStorage.getItem('token') ?? '')
