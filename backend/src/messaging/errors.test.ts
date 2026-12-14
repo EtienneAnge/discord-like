@@ -21,6 +21,11 @@ function buildApp(lines: string[] = []) {
   app.get("/unexpected-error", async () => {
     throw new Error("password authentication failed for user messaging");
   });
+  app.get("/dependency-error", () => {
+    throw new HttpError(503, "Community service unavailable", {
+      cause: new Error("connect ECONNREFUSED 127.0.0.1:3001"),
+    });
+  });
 
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -62,6 +67,16 @@ describe("errorHandler", () => {
     await request(buildApp(lines)).get("/unexpected-error");
 
     await vi.waitFor(() => expect(lines.join("\n")).toContain("password authentication failed"));
+  });
+
+  it("journalise une HttpError 5xx avec sa cause, sans l'envoyer au client", async () => {
+    const lines: string[] = [];
+
+    const response = await request(buildApp(lines)).get("/dependency-error");
+
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(response.body)).not.toContain("ECONNREFUSED");
+    await vi.waitFor(() => expect(lines.join("\n")).toContain("ECONNREFUSED"));
   });
 });
 

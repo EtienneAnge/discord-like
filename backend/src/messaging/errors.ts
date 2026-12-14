@@ -5,12 +5,14 @@ import { problem } from "../auth/problem.js";
 // Erreur « attendue » avec son code HTTP : le service la lève (ex. 404 message introuvable,
 // 403 pas l'auteur) et le gestionnaire d'erreurs ci-dessous la transforme en réponse.
 // Le code métier n'a donc pas à connaître le format des réponses d'erreur.
+// `cause` garde l'erreur d'origine (ex. connexion refusée) pour les logs, jamais pour le client.
 export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly detail: string,
+    options?: { cause?: unknown },
   ) {
-    super(detail);
+    super(detail, options);
     this.name = "HttpError";
   }
 }
@@ -28,7 +30,12 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
   // on laisse Express couper la connexion.
   if (res.headersSent) return next(error);
 
-  if (error instanceof HttpError) return problem(res, error.status, error.detail);
+  if (error instanceof HttpError) {
+    // Un 5xx « attendu » (ex. service community injoignable) signale quand même une panne :
+    // on le journalise avec sa cause pour pouvoir enquêter.
+    if (error.status >= 500) req.log.error(error, "dependency failure");
+    return problem(res, error.status, error.detail);
+  }
 
   // Données envoyées invalides (corps, paramètres) : le détail dit quel champ pose problème.
   if (error instanceof z.ZodError) return problem(res, 400, z.prettifyError(error));

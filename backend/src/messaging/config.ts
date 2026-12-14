@@ -11,6 +11,8 @@ const configSchema = z.object({
   // Un token n'est accepté que s'il a été émis par auth (iss) et pour notre API (aud).
   JWT_ISSUER: z.string().min(1).default("auth-service"),
   JWT_AUDIENCE: z.string().min(1).default("discord-like-api"),
+  // Service community, interrogé pour savoir si un utilisateur est membre d'un channel.
+  COMMUNITY_SERVICE_URL: z.url().default("http://localhost:3001"),
 });
 
 export type Config = z.infer<typeof configSchema>;

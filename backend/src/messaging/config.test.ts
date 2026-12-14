@@ -12,6 +12,7 @@ describe("loadConfig", () => {
       AUTH_JWKS_URL: "http://localhost:3003/auth/.well-known/jwks.json",
       JWT_ISSUER: "auth-service",
       JWT_AUDIENCE: "discord-like-api",
+      COMMUNITY_SERVICE_URL: "http://localhost:3001",
     });
   });
 
@@ -24,6 +25,7 @@ describe("loadConfig", () => {
         AUTH_JWKS_URL: "http://auth:3003/auth/.well-known/jwks.json",
         JWT_ISSUER: "other-issuer",
         JWT_AUDIENCE: "other-audience",
+        COMMUNITY_SERVICE_URL: "http://community:3001",
       }),
     ).toEqual({
       PORT: 4000,
@@ -32,6 +34,7 @@ describe("loadConfig", () => {
       AUTH_JWKS_URL: "http://auth:3003/auth/.well-known/jwks.json",
       JWT_ISSUER: "other-issuer",
       JWT_AUDIENCE: "other-audience",
+      COMMUNITY_SERVICE_URL: "http://community:3001",
     });
   });
 
