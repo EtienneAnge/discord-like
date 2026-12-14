@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { errorMessage, type Channel, type Community } from '../composables/useCommunities'
+import EditableTitle from './EditableTitle.vue'
 
 const props = defineProps<{
   community: Community
@@ -10,7 +11,16 @@ const props = defineProps<{
   isOwner: boolean
   create: (name: string) => Promise<unknown>
   leave: () => Promise<unknown>
+  rename: (name: string) => Promise<unknown>
+  remove: () => Promise<unknown>
 }>()
+
+const labels = computed(() => ({
+  rename: 'Renommer la communauté',
+  input: 'Nouveau nom de la communauté',
+  remove: 'Supprimer la communauté',
+  confirm: `Supprimer la communauté ${props.community.name}, ses salons et tous leurs messages ?`,
+}))
 
 const adding = ref(false)
 const name = ref('')
@@ -54,7 +64,16 @@ async function copyInvite() {
 <template>
   <nav aria-labelledby="community-name">
     <div class="title">
-      <h2 id="community-name">{{ community.name }}</h2>
+      <EditableTitle
+        class="name"
+        heading-id="community-name"
+        :name="community.name"
+        :level="2"
+        :editable="isOwner"
+        :rename="rename"
+        :remove="remove"
+        :labels="labels"
+      />
       <!-- The owner cannot leave: they delete the community instead -->
       <button v-if="!isOwner" type="button" class="leave" @click="confirmLeave">Quitter</button>
     </div>
@@ -118,12 +137,6 @@ nav {
   overflow-y: auto;
 }
 
-h2 {
-  font-size: 1.1rem;
-  font-weight: bold;
-  overflow-wrap: anywhere;
-}
-
 h3 {
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -161,6 +174,10 @@ button {
 
 button:hover {
   background: var(--color-background-mute);
+}
+
+.name {
+  flex: 1;
 }
 
 .leave {

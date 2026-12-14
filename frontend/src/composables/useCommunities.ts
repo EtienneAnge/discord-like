@@ -82,6 +82,19 @@ export function useCommunities(communityId: Ref<string>) {
     await request<null>(`/communities/${id}/leave`, { method: 'POST' })
   }
 
+  async function renameCommunity(id: string, name: string) {
+    const renamed = await request<Community>(`/communities/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    })
+    communities.value = communities.value.map((c) => (c.id === id ? renamed : c))
+  }
+
+  // Like leaveCommunity: the caller calls forgetCommunity once it has moved away from it
+  async function deleteCommunity(id: string) {
+    await request<null>(`/communities/${id}`, { method: 'DELETE' })
+  }
+
   function forgetCommunity(id: string) {
     communities.value = communities.value.filter((c) => c.id !== id)
   }
@@ -121,6 +134,8 @@ export function useCommunities(communityId: Ref<string>) {
     createCommunity,
     joinCommunity,
     leaveCommunity,
+    renameCommunity,
+    deleteCommunity,
     forgetCommunity,
     createChannel,
     renameChannel,

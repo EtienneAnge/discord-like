@@ -34,6 +34,8 @@ const {
   createCommunity,
   joinCommunity,
   leaveCommunity,
+  renameCommunity,
+  deleteCommunity,
   forgetCommunity,
   createChannel,
   renameChannel,
@@ -78,15 +80,20 @@ async function createAndOpenChannel(name: string) {
   router.push({ name: 'chat', params: { communityId: created.communityId, channelId: created.id } })
 }
 
-async function leaveAndMoveOn() {
+// Leaving and deleting both end with the open community gone
+async function closeCommunity(action: (id: string) => Promise<unknown>) {
   const id = communityId.value
-  await leaveCommunity(id)
+  await action(id)
   // Move to another community first: removing it from the list while it is still open
   // would show "not found" for a moment
   const next = communities.value.find((c) => c.id !== id)
   await router.push({ name: 'chat', params: { communityId: next?.id } })
   forgetCommunity(id)
 }
+
+const leaveAndMoveOn = () => closeCommunity(leaveCommunity)
+const deleteAndMoveOn = () => closeCommunity(deleteCommunity)
+const renameOpenCommunity = (name: string) => renameCommunity(communityId.value, name)
 
 const renameOpenChannel = (name: string) => renameChannel(channelId.value, name)
 
@@ -133,6 +140,8 @@ onMounted(async () => {
       :is-owner="isOwner"
       :create="createAndOpenChannel"
       :leave="leaveAndMoveOn"
+      :rename="renameOpenCommunity"
+      :remove="deleteAndMoveOn"
     />
     <div v-else class="channels empty">
       <p>Crée ou rejoins une communauté avec le bouton +.</p>
