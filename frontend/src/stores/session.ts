@@ -1,8 +1,8 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:3003'
-export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:3001'
+export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:8080'
+export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:8080'
 
 export const useSessionStore = defineStore('session', () => {
   const token = ref(localStorage.getItem('token') ?? '')
