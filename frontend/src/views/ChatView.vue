@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
 import { isUuid, useCommunities, type Community } from '../composables/useCommunities'
 import { useMembers } from '../composables/useMembers'
@@ -12,6 +12,7 @@ import MemberList from '../components/MemberList.vue'
 import MessageList from '../components/MessageList.vue'
 import MessageForm from '../components/MessageForm.vue'
 import NotFound from '../components/NotFound.vue'
+import ChannelHeader from '../components/ChannelHeader.vue'
 import UserBadge from '../components/UserBadge.vue'
 
 const session = useSessionStore()
@@ -35,6 +36,9 @@ const {
   leaveCommunity,
   forgetCommunity,
   createChannel,
+  renameChannel,
+  deleteChannel,
+  forgetChannel,
 } = useCommunities(communityId)
 const { members, error: membersError } = useMembers(communityId)
 const {
@@ -82,6 +86,16 @@ async function leaveAndMoveOn() {
   const next = communities.value.find((c) => c.id !== id)
   await router.push({ name: 'chat', params: { communityId: next?.id } })
   forgetCommunity(id)
+}
+
+const renameOpenChannel = (name: string) => renameChannel(channelId.value, name)
+
+async function deleteAndClose() {
+  const id = channelId.value
+  await deleteChannel(id)
+  // Same order as when leaving a community: close the channel, then drop it from the list
+  await router.push({ name: 'chat', params: { communityId: communityId.value } })
+  forgetChannel(id)
 }
 
 async function disconnect() {
@@ -139,16 +153,13 @@ onMounted(async () => {
         :back="{ name: 'chat', params: { communityId } }"
         back-label="Retour aux salons"
       />
-      <header v-else-if="channel">
-        <RouterLink
-          class="back"
-          :to="{ name: 'chat', params: { communityId } }"
-          aria-label="Retour aux salons"
-        >
-          ←
-        </RouterLink>
-        <h1># {{ channel.name }}</h1>
-      </header>
+      <ChannelHeader
+        v-else-if="channel"
+        :channel="channel"
+        :is-owner="isOwner"
+        :rename="renameOpenChannel"
+        :remove="deleteAndClose"
+      />
       <p v-else-if="channelsLoaded || !community" class="hint">
         Bienvenue {{ session.username }}, choisis un salon.
       </p>
@@ -233,28 +244,6 @@ main {
   overflow: hidden;
 }
 
-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-h1 {
-  font-size: 1.2rem;
-  font-weight: bold;
-  overflow-wrap: anywhere;
-}
-
-.back {
-  display: none;
-  padding: 0 0.5rem;
-  color: inherit;
-  font-size: 1.3rem;
-  text-decoration: none;
-}
-
 .hint,
 .empty {
   opacity: 0.8;
@@ -291,10 +280,6 @@ h1 {
   .in-channel .channels,
   .in-channel .badge {
     display: none;
-  }
-
-  .back {
-    display: block;
   }
 }
 </style>
