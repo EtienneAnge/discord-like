@@ -99,6 +99,28 @@ router.get("/example", verifyJwt, (req, res) => res.json({ userId: res.locals.us
 ```
 Clients send `Authorization: Bearer <token>`. Defaults can be changed with `AUTH_JWKS_URL`, `JWT_ISSUER` and `JWT_AUDIENCE`.
 
+### Observability
+Shared code in `backend/src/observability/`, used by every service.
+
+**Logs**: one JSON line per event on stdout, one line per request (`info`, `warn` for 4xx, `error` for 5xx). Set the level with `LOG_LEVEL`.
+```bash
+docker compose logs -f auth community gateway   # with Docker
+npm run dev:auth | npx pino-pretty              # without Docker, readable output
+```
+No private data in logs: no headers, query strings, IPs, emails, passwords or tokens. Users are identified by `userId` only.
+
+**Correlation id**: the gateway sets `X-Request-Id` (or keeps a valid one sent by the client) and passes it on. Each service writes it as `requestId` on every log line and sends it back in the response. To follow one request: `docker compose logs | grep <id>`.
+
+**Metrics**: each service exposes Prometheus counters on `GET /metrics` (not routed by the gateway):
+- `http_requests_total` and `http_request_duration_seconds`, by method, route pattern and status
+- `auth_login_attempts_total`, `auth_registrations_total`, `auth_token_refreshes_total`, by outcome (`reused` should stay at 0)
+- process metrics (CPU, memory, event loop)
+
+```bash
+curl http://localhost:3003/metrics
+```
+Prometheus and Grafana are not set up yet.
+
 ## TODO
 
 ### Backend
@@ -116,7 +138,7 @@ Clients send `Authorization: Bearer <token>`. Defaults can be changed with `AUTH
 - Real-time updates with WebSocket
 - Split into services (auth, community, messaging, real-time)
 - Docker Compose, config with env variables, database migrations
-- Health check endpoints, logs, error handling
+- Health check endpoints, logs, error handling - Etienne
 - API docs (OpenAPI), tests, a clear README
 
 #### Secondary

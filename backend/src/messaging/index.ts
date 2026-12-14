@@ -1,14 +1,16 @@
-import { pino } from "pino";
+import { createLogger } from "../observability/logger.js";
+import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db.js";
 
 const config = loadConfig();
-const logger = pino({ level: config.LOG_LEVEL }).child({ service: "messaging" });
+const logger = createLogger("messaging", config.LOG_LEVEL);
 const pool = createPool(config.DATABASE_URL, logger);
 
 const app = createApp({
   logger,
+  metrics: createMetrics("messaging", { collectProcessMetrics: true }),
   checkDatabase: async () => {
     await pool.query("SELECT 1");
   },

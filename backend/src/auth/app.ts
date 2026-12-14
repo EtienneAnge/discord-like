@@ -3,12 +3,13 @@ import cors from "cors";
 import helmet from "helmet";
 import { createLocalJWKSet } from "jose";
 import type { Logger } from "pino";
-import { pinoHttp } from "pino-http";
 import { createVerifyJwt } from "../middlewares/verifyJwt.js";
+import { metricsHandler, observability } from "../observability/http.js";
 import type { Config } from "./config.js";
 import { googleRouter } from "./google.js";
 import { loginRouter } from "./login.routes.js";
 import { createLoginRateLimit } from "./loginRateLimit.js";
+import { createAuthMetrics, type AuthMetrics } from "./metrics.js";
 import { problem } from "./problem.js";
 import type { RefreshTokenStore } from "./refreshTokens.js";
 import { registerRouter } from "./register.routes.js";
@@ -25,21 +26,16 @@ export interface AppDependencies {
   refreshTokens: RefreshTokenStore;
   logger: Logger;
   checkDatabase: () => Promise<void>;
+  // Optional so tests get a fresh, isolated registry
+  metrics?: AuthMetrics;
 }
 
 export function createApp(deps: AppDependencies): express.Express {
   const app = express();
   const sessions = createSessions(deps.refreshTokens, deps.tokens, deps.config);
+  const metrics = deps.metrics ?? createAuthMetrics();
 
-  app.use(
-    pinoHttp({
-      logger: deps.logger,
-      redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]', "res.headers.location"],
-      serializers: {
-        req: (req: { url: string }) => ({ ...req, url: req.url.split("?")[0], query: undefined }),
-      },
-    }),
-  );
+  app.use(observability({ logger: deps.logger, metrics }));
   app.use(helmet());
   app.use(cors());
 
@@ -56,12 +52,14 @@ export function createApp(deps: AppDependencies): express.Express {
     }
   });
 
+  app.get("/metrics", metricsHandler(metrics));
+
   app.get("/auth/.well-known/jwks.json", (_req, res) => {
     res.json(deps.tokens.jwks);
   });
-  app.use("/auth", registerRouter(deps.users));
-  app.use("/auth", loginRouter(deps.users, sessions, createLoginRateLimit(deps.config)));
-  app.use("/auth", sessionRouter(sessions));
+  app.use("/auth", registerRouter(deps.users, metrics));
+  app.use("/auth", loginRouter(deps.users, sessions, createLoginRateLimit(deps.config), metrics));
+  app.use("/auth", sessionRouter(sessions, metrics));
   app.use(
     "/users",
     usersRouter(
@@ -74,7 +72,7 @@ export function createApp(deps: AppDependencies): express.Express {
     ),
   );
   if (deps.config.GOOGLE_CLIENT_ID) {
-    app.use("/auth/google", googleRouter({ config: deps.config, users: deps.users, sessions }));
+    app.use("/auth/google", googleRouter({ config: deps.config, users: deps.users, sessions, metrics }));
   }
 
   app.use((_req, res) => problem(res, 404, "Resource not found"));

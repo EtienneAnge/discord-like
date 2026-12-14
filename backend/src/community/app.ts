@@ -2,9 +2,10 @@ import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
-import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { problem } from "../auth/problem.js";
+import { metricsHandler, observability } from "../observability/http.js";
+import { createMetrics, type Metrics } from "../observability/metrics.js";
 import { channelRouter, type ChannelStore } from "./channels.js";
 import { communityRouter, type CommunityStore } from "./communities.js";
 import { generateOpenApi } from "./openapi.js";
@@ -15,12 +16,16 @@ export interface AppDependencies {
   channels: ChannelStore;
   verifyJwt: RequestHandler;
   checkDatabase: () => Promise<void>;
+  // Optional so tests get a fresh, isolated registry
+  metrics?: Metrics;
 }
 
 export function createApp(deps: AppDependencies): express.Express {
   const app = express();
 
-  app.use(pinoHttp({ logger: deps.logger, redact: ["req.headers.authorization"] }));
+  const metrics = deps.metrics ?? createMetrics("community");
+
+  app.use(observability({ logger: deps.logger, metrics }));
   app.use(helmet());
   app.use(cors());
   app.use(express.json());
@@ -39,6 +44,8 @@ export function createApp(deps: AppDependencies): express.Express {
       problem(res, 503, "Database not reachable");
     }
   });
+
+  app.get("/metrics", metricsHandler(metrics));
 
   // API docs
   const openApiDoc = generateOpenApi();

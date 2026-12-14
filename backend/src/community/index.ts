@@ -1,18 +1,20 @@
 import { Pool } from "pg";
-import { pino } from "pino";
 import { createVerifyJwt } from "../middlewares/verifyJwt.js";
+import { createLogger } from "../observability/logger.js";
+import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
 import { channelStore } from "./channels.js";
 import { communityStore } from "./communities.js";
 import { loadConfig } from "./config.js";
 
 const config = loadConfig();
-const logger = pino({ level: config.LOG_LEVEL }).child({ service: "community" });
+const logger = createLogger("community", config.LOG_LEVEL);
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 pool.on("error", (err) => logger.error(err, "idle database connection error"));
 
 const app = createApp({
   logger,
+  metrics: createMetrics("community", { collectProcessMetrics: true }),
   communities: communityStore(pool),
   channels: channelStore(pool),
   // Tokens are checked locally with the auth service public keys: no call to auth per request

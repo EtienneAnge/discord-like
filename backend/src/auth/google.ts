@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import type { Config } from "./config.js";
+import type { AuthMetrics } from "./metrics.js";
 import { problem } from "./problem.js";
 import type { Sessions } from "./sessions.js";
 import { EmailAlreadyUsedError, type UserRepository } from "./users.js";
@@ -41,10 +42,12 @@ export interface GoogleDependencies {
   config: Config;
   users: UserRepository;
   sessions: Sessions;
+  metrics: AuthMetrics;
 }
 
-export function googleRouter({ config, users, sessions }: GoogleDependencies): Router {
+export function googleRouter({ config, users, sessions, metrics }: GoogleDependencies): Router {
   const router = Router();
+  const count = (outcome: string) => metrics.loginAttempts.inc({ method: "google", outcome });
   const cookieOptions = {
     httpOnly: true,
     sameSite: "lax" as const,
@@ -73,16 +76,26 @@ export function googleRouter({ config, users, sessions }: GoogleDependencies): R
   router.get("/callback", async (req, res) => {
     res.set("Cache-Control", "no-store");
     const query = callbackSchema.safeParse(req.query);
-    if (!query.success) return problem(res, 400, "Missing or invalid parameters");
+    if (!query.success) {
+      count("invalid_input");
+      return problem(res, 400, "Missing or invalid parameters");
+    }
 
     const [state, verifier] = readCookie(req, COOKIE)?.split(".") ?? [];
     if (!verifier || state !== query.data.state) {
+      count("invalid_state");
       return problem(res, 400, "Invalid or expired sign-in attempt");
     }
     res.clearCookie(COOKIE, cookieOptions);
 
-    if (query.data.error) return problem(res, 401, "Sign-in refused");
-    if (!query.data.code) return problem(res, 400, "Missing code");
+    if (query.data.error) {
+      count("refused");
+      return problem(res, 401, "Sign-in refused");
+    }
+    if (!query.data.code) {
+      count("invalid_input");
+      return problem(res, 400, "Missing code");
+    }
 
     let profile: z.infer<typeof profileSchema>;
     try {
@@ -105,10 +118,14 @@ export function googleRouter({ config, users, sessions }: GoogleDependencies): R
         }),
       );
     } catch (error) {
+      count("provider_error");
       req.log.error(error, "exchange with Google failed");
       return problem(res, 502, "Sign-in with Google failed");
     }
-    if (profile.email_verified !== true) return problem(res, 403, "Email not verified by Google");
+    if (profile.email_verified !== true) {
+      count("email_unverified");
+      return problem(res, 403, "Email not verified by Google");
+    }
 
     const email = profile.email.toLowerCase();
     const username = (profile.name?.trim() || email.split("@")[0]!).slice(0, 32);
@@ -121,10 +138,14 @@ export function googleRouter({ config, users, sessions }: GoogleDependencies): R
         avatarUrl: profile.picture ?? null,
       });
     } catch (error) {
-      if (error instanceof EmailAlreadyUsedError) return problem(res, 409, "Email already used");
+      if (error instanceof EmailAlreadyUsedError) {
+        count("email_taken");
+        return problem(res, 409, "Email already used");
+      }
       throw error;
     }
 
+    count("success");
     req.log.info({ userId: user.id }, "token issued");
     res.json(await sessions.start(user.id));
   });

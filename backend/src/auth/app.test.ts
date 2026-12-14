@@ -458,3 +458,39 @@ describe("sans identifiants Google", () => {
     expect(() => loadConfig({ ...env, GOOGLE_CLIENT_ID: "client" })).toThrow(/both/);
   });
 });
+
+describe("métriques", () => {
+  const ana = { username: "ana", email: "ana@example.org", password: "correct horse" };
+
+  it("compte les connexions par issue, sans donnée personnelle dans les labels", async () => {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    await request(app).post("/auth/login").send({ email: ana.email, password: ana.password });
+    await request(app).post("/auth/login").send({ email: ana.email, password: "faux" });
+
+    const metrics = await request(app).get("/metrics");
+
+    expect(metrics.status).toBe(200);
+    expect(metrics.text).toContain('auth_registrations_total{outcome="success",service="auth"} 1');
+    expect(metrics.text).toContain('auth_login_attempts_total{method="password",outcome="success",service="auth"} 1');
+    expect(metrics.text).toContain(
+      'auth_login_attempts_total{method="password",outcome="invalid_credentials",service="auth"} 1',
+    );
+    expect(metrics.text).not.toContain(ana.email);
+  });
+
+  it("compte la réutilisation d'un refresh token", async () => {
+    const { app } = setup();
+    await request(app).post("/auth/register").send(ana);
+    const login = await request(app).post("/auth/login").send({ email: ana.email, password: ana.password });
+    const refresh = () =>
+      request(app).post("/auth/token").send({ grant_type: "refresh_token", refresh_token: login.body.refresh_token });
+    await refresh();
+    await refresh();
+
+    const metrics = await request(app).get("/metrics");
+
+    expect(metrics.text).toContain('auth_token_refreshes_total{outcome="success",service="auth"} 1');
+    expect(metrics.text).toContain('auth_token_refreshes_total{outcome="reused",service="auth"} 1');
+  });
+});

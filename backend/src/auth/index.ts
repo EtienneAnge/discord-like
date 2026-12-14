@@ -1,20 +1,22 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { pino } from "pino";
+import { createLogger } from "../observability/logger.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { createAuthMetrics } from "./metrics.js";
 import { postgresRefreshTokens } from "./refreshTokens.js";
 import { createTokenIssuer } from "./token.js";
 import { postgresUsers } from "./users.js";
 
 const config = loadConfig();
-const logger = pino({ level: config.LOG_LEVEL }).child({ service: "auth" });
+const logger = createLogger("auth", config.LOG_LEVEL);
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 pool.on("error", (error) => logger.error(error, "idle database connection error"));
 
 const app = createApp({
   config,
   logger,
+  metrics: createAuthMetrics({ collectProcessMetrics: true }),
   users: postgresUsers(pool),
   refreshTokens: postgresRefreshTokens(pool),
   tokens: createTokenIssuer(config, readFileSync(config.PRIVATE_KEY_PATH, "utf8")),
