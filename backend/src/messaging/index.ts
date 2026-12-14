@@ -1,0 +1,45 @@
+import { pino } from "pino";
+import { createApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { createPool } from "./db.js";
+
+const config = loadConfig();
+const logger = pino({ level: config.LOG_LEVEL }).child({ service: "messaging" });
+const pool = createPool(config.DATABASE_URL, logger);
+
+const app = createApp({
+  logger,
+  checkDatabase: async () => {
+    await pool.query("SELECT 1");
+  },
+});
+
+const server = app.listen(config.PORT, (error) => {
+  if (error) {
+    logger.fatal(error, "failed to start");
+    process.exit(1);
+  }
+  logger.info({ port: config.PORT }, "messaging service listening");
+});
+
+// Arrêt propre : Docker envoie SIGTERM avant d'arrêter le conteneur.
+// On n'accepte plus de nouvelles connexions, on laisse finir les requêtes en cours,
+// puis on ferme les connexions à la base.
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  logger.info({ signal }, "shutting down");
+  // Filet de sécurité : si des requêtes ne se terminent pas, on force l'arrêt après 10 s.
+  setTimeout(() => process.exit(1), 10_000).unref();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+    await pool.end();
+    process.exit(0);
+  } catch (error) {
+    logger.error(error, "error during shutdown");
+    process.exit(1);
+  }
+}
+
+process.on("SIGTERM", (signal) => void shutdown(signal));
+process.on("SIGINT", (signal) => void shutdown(signal));

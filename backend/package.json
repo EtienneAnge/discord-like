@@ -4,8 +4,11 @@
   "description": "",
   "main": "dist/auth/index.js",
   "scripts": {
-    "build": "tsc",
-    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration",
+    "test:watch": "vitest --exclude \"**/*.integration.test.ts\"",
     "dev:auth": "tsx watch --env-file-if-exists=.env.auth src/auth/index.ts",
     "start:auth": "node --env-file-if-exists=.env.auth dist/auth/index.js",
     "db:migrate:auth": "node-pg-migrate up -m migrations/auth --envPath .env.auth",
@@ -13,7 +16,12 @@
     "dev:community": "tsx watch --env-file-if-exists=.env.community src/community/index.ts",
     "start:community": "node --env-file-if-exists=.env.community dist/community/index.js",
     "db:migrate:community": "node-pg-migrate up -m migrations/community --envPath .env.community",
-    "openapi:community": "tsx src/community/generate-openapi.ts"
+    "openapi:community": "tsx src/community/generate-openapi.ts",
+    "dev:messaging": "tsx watch --env-file-if-exists=.env.messaging src/messaging/index.ts",
+    "start:messaging": "node --env-file-if-exists=.env.messaging dist/messaging/index.js",
+    "db:migrate:messaging": "node-pg-migrate up -m migrations/messaging --envPath .env.messaging",
+    "db:rollback:messaging": "node-pg-migrate down -m migrations/messaging --envPath .env.messaging",
+    "db:new-migration:messaging": "node-pg-migrate create -m migrations/messaging -j sql"
   },
   "keywords": [],
   "author": "",
@@ -36,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
