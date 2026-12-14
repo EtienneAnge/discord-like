@@ -32,6 +32,8 @@ const {
   loadCommunities,
   createCommunity,
   joinCommunity,
+  leaveCommunity,
+  forgetCommunity,
   createChannel,
 } = useCommunities(communityId)
 const { members, error: membersError } = useMembers(communityId)
@@ -72,6 +74,16 @@ async function createAndOpenChannel(name: string) {
   router.push({ name: 'chat', params: { communityId: created.communityId, channelId: created.id } })
 }
 
+async function leaveAndMoveOn() {
+  const id = communityId.value
+  await leaveCommunity(id)
+  // Move to another community first: removing it from the list while it is still open
+  // would show "not found" for a moment
+  const next = communities.value.find((c) => c.id !== id)
+  await router.push({ name: 'chat', params: { communityId: next?.id } })
+  forgetCommunity(id)
+}
+
 async function disconnect() {
   await session.logout()
   router.push('/login')
@@ -106,6 +118,7 @@ onMounted(async () => {
       :selected-id="channelId"
       :is-owner="isOwner"
       :create="createAndOpenChannel"
+      :leave="leaveAndMoveOn"
     />
     <div v-else class="channels empty">
       <p>Crée ou rejoins une communauté avec le bouton +.</p>

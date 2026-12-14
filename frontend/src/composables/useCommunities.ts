@@ -77,6 +77,15 @@ export function useCommunities(communityId: Ref<string>) {
     return add(await post<Community>('/communities/join', { inviteCode }))
   }
 
+  // The caller removes it from the list (forgetCommunity) once it has moved away from it
+  async function leaveCommunity(id: string) {
+    await request<null>(`/communities/${id}/leave`, { method: 'POST' })
+  }
+
+  function forgetCommunity(id: string) {
+    communities.value = communities.value.filter((c) => c.id !== id)
+  }
+
   async function createChannel(name: string) {
     const channel = await post<Channel>(`/communities/${communityId.value}/channels`, { name })
     channels.value.push(channel)
@@ -94,6 +103,8 @@ export function useCommunities(communityId: Ref<string>) {
     loadCommunities,
     createCommunity,
     joinCommunity,
+    leaveCommunity,
+    forgetCommunity,
     createChannel,
   }
 }
