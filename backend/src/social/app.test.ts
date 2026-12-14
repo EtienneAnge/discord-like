@@ -64,6 +64,10 @@ describe("Social HTTP microservice", () => {
       const readyFail = await request(app).get("/ready");
       expect(readyFail.status).toBe(503);
       expect(readyFail.headers["content-type"]).toContain("application/problem+json");
+
+      const metrics = await request(app).get("/metrics");
+      expect(metrics.status).toBe(200);
+      expect(metrics.text).toContain("http_requests_total");
     });
 
     it("loads valid social config with defaults and rejects invalid DATABASE_URL", () => {

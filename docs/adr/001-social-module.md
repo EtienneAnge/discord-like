@@ -13,7 +13,7 @@ L'application de messagerie communautaire est découpée en microservices Node.j
 
 ### 2.1 Microservice autonome (*Database-per-Service*)
 * Le service vit dans `backend/src/social/` et expose son API sur le port `3004` (intégré dans `docker-compose.yml` avec un job de migration dédié `social-migrate`).
-* Il dispose de sa propre base logique PostgreSQL 18 (`social`, initialisée via `docker/postgres/init/03-social.sql`) et de ses propres migrations SQL (`backend/migrations/social/` avec `node-pg-migrate`).
+* Il dispose de sa propre base logique PostgreSQL 18 (`social`, initialisée via `docker/postgres/init/04-social.sql`) et de ses propres migrations SQL (`backend/migrations/social/` avec `node-pg-migrate`).
 * Aucune jointure SQL directe n'est effectuée sur la base `auth` : le service Social ne manipule que des identifiants `user_id` afin de préserver le découplage entre services.
 
 ### 2.2 Architecture en couches et Pattern Repository (`ISocialRepository`)

@@ -15,6 +15,10 @@ scrape_configs:
     static_configs:
       - targets: ["community:3001"]
 
+  - job_name: social
+    static_configs:
+      - targets: ["social:3004"]
+
   # Uncomment when messaging is added to docker-compose.yml
   # - job_name: messaging
   #   static_configs:

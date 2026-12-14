@@ -1,17 +1,19 @@
 import { Pool } from "pg";
-import { pino } from "pino";
 import { createVerifyJwt } from "../middlewares/verifyJwt.js";
+import { createLogger } from "../observability/logger.js";
+import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { PostgresSocialRepository } from "./postgres-social.repository.js";
 
 const config = loadConfig();
-const logger = pino({ level: config.LOG_LEVEL }).child({ service: "social" });
+const logger = createLogger("social", config.LOG_LEVEL);
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 pool.on("error", (error) => logger.error(error, "idle database connection error"));
 
 const app = createApp({
   logger,
+  metrics: createMetrics("social", { collectProcessMetrics: true }),
   repository: new PostgresSocialRepository(pool),
   verifyJwt: createVerifyJwt({
     jwksUrl: config.AUTH_JWKS_URL,

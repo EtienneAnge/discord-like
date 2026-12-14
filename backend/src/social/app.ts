@@ -2,8 +2,9 @@ import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
-import { pinoHttp } from "pino-http";
 import { problem } from "../auth/problem.js";
+import { metricsHandler, observability } from "../observability/http.js";
+import { createMetrics, type Metrics } from "../observability/metrics.js";
 import type { ISocialRepository } from "./social.repository.js";
 import {
   createFriendsRouter,
@@ -17,25 +18,15 @@ export interface SocialAppDependencies {
   verifyJwt: RequestHandler;
   logger: Logger;
   checkDatabase: () => Promise<void>;
+  metrics?: Metrics;
 }
 
 export function createApp(deps: SocialAppDependencies): express.Express {
   const app = express();
   const service = new SocialService(deps.repository);
+  const metrics = deps.metrics ?? createMetrics("social");
 
-  app.use(
-    pinoHttp({
-      logger: deps.logger,
-      redact: ["req.headers.authorization", "req.headers.cookie"],
-      serializers: {
-        req: (req: { url: string }) => ({
-          ...req,
-          url: req.url.split("?")[0],
-          query: undefined,
-        }),
-      },
-    }),
-  );
+  app.use(observability({ logger: deps.logger, metrics }));
   app.use(helmet());
   app.use(cors());
   app.use(express.json());
@@ -53,6 +44,8 @@ export function createApp(deps: SocialAppDependencies): express.Express {
       problem(res, 503, "Database not reachable");
     }
   });
+
+  app.get("/metrics", metricsHandler(metrics));
 
   app.use("/friends", createFriendsRouter(service, deps.verifyJwt));
   app.use("/status", createStatusRouter(service, deps.verifyJwt));

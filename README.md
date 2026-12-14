@@ -99,6 +99,23 @@ router.get("/example", verifyJwt, (req, res) => res.json({ userId: res.locals.us
 ```
 Clients send `Authorization: Bearer <token>`. Defaults can be changed with `AUTH_JWKS_URL`, `JWT_ISSUER` and `JWT_AUDIENCE`.
 
+### Social service
+Needs PostgreSQL 18 with the `social` database (`docker/postgres/init/04-social.sql`) and the Auth service JWKS endpoint.
+```bash
+cd backend
+npm install
+cp .env.social.example .env.social
+npm run db:migrate:social
+npm run dev:social
+```
+Or start all services together with Docker Compose from the repository root (`docker compose up -d`).
+
+Endpoints (port `3004`, also routed via the gateway at `http://localhost:8080`, Bearer JWT required except `/health`, `/ready` and `/metrics`):
+- Friends: `GET /friends`, `DELETE /friends/:friendId`, `GET /friends/requests`, `POST /friends/requests`, `POST /friends/requests/:requestId/accept`, `POST /friends/requests/:requestId/decline`, `DELETE /friends/requests/:requestId`.
+- Profile status: `GET /status/me`, `PUT /status/me`, `PATCH /status/me`, `GET /status/:userId`, `GET /status?userIds=id1,id2`.
+
+API contract: `backend/openapi.social.yaml`. Architecture decision record: `docs/adr/001-social-module.md`.
+
 ### Observability
 Shared code in `backend/src/observability/`, used by every service.
 
