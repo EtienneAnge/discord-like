@@ -30,8 +30,11 @@ To browse a YAML specification as a page:
 Vue 3 app: sign up and sign in (email or Google), profile, communities, text channels and messages, member list with status, friends, light and dark themes.
 
 ### Start
-Needs Node.js 22.18+ or 24.12+, and the backend running (see [Run everything](#run-everything)).
+`docker compose up --build` also builds and serves the front-end at http://localhost:5173 (see [Run everything](#run-everything)).
+
+To work on the front-end with hot reload, stop that container and start Vite instead. It needs Node.js 22.18+ or 24.12+.
 ```bash
+docker compose stop front
 cd frontend
 npm install
 npm run dev
@@ -66,11 +69,12 @@ How services talk to each other:
 cd backend && npm install && npm run keys:auth && cd ..
 docker compose up --build
 ```
+- Application: http://localhost:5173
 - API gateway: http://localhost:8080, the address the front-end uses
 - Direct access to a service, for development: Auth http://localhost:3003, Community http://localhost:3001, Messaging http://localhost:3002, Social http://localhost:3004
 - Prometheus: http://localhost:9090
 
-The front-end is not part of Docker Compose: start it separately (see [Frontend](#frontend)).
+For Google sign-in, copy `.env.example` to `.env` and fill in the two values before starting.
 
 The databases are created on the first start of the Postgres volume (`docker/postgres/init`). If your volume is older than a service, run `docker compose down -v` once (this deletes local data).
 
