@@ -202,3 +202,57 @@ describe("listByChannel", () => {
     expect(seen).toEqual(sent.toReversed());
   });
 });
+
+describe("schéma de la table", () => {
+  it("refuse deux messages avec le même identifiant, même dans des channels différents", async () => {
+    const created = await repository.create({ channelId, authorId, content: "Bonjour" });
+
+    const duplicate = pool.query("INSERT INTO messages (id, channel_id, author_id, content) VALUES ($1, $2, $3, 'Copie')", [
+      created.id,
+      randomUUID(),
+      authorId,
+    ]);
+
+    // 23P01 : violation de la contrainte d'exclusion messages_id_key.
+    await expect(duplicate).rejects.toMatchObject({ code: "23P01" });
+  });
+
+  // Garde-fou de performance (voir la migration key-messages-by-channel) : on rejoue la situation
+  // qui trompait PostgreSQL, puis on lui demande comment il exécuterait les vraies requêtes du repository.
+  it("lit l'historique par channel dans un index, même quand les messages du channel sont les plus anciens", async () => {
+    const otherChannelId = randomUUID();
+    // Un gros channel devenu calme : tous ses messages sont plus anciens que ceux d'un autre channel actif.
+    await pool.query(
+      "INSERT INTO messages (channel_id, author_id, content) SELECT $1, $2, 'Ancien' FROM generate_series(1, 3000)",
+      [channelId, authorId],
+    );
+    await pool.query(
+      "INSERT INTO messages (channel_id, author_id, content) SELECT $1, $2, 'Récent' FROM generate_series(1, 3000)",
+      [otherChannelId, authorId],
+    );
+    await pool.query("ANALYZE messages");
+    const [oldest] = await repository.listByChannel(channelId, { limit: 1 });
+
+    // On enregistre les requêtes SQL envoyées par le repository au lieu de les recopier ici :
+    // le test vérifie ainsi les vraies requêtes, même si elles changent un jour.
+    const queries: { text: string; values: unknown[] }[] = [];
+    const recordingPool = {
+      query: (text: string, values: unknown[]) => {
+        queries.push({ text, values });
+        return pool.query(text, values);
+      },
+    } as unknown as Pool;
+    const recorded = createMessageRepository(recordingPool);
+    await recorded.listByChannel(channelId, { limit: 51 });
+    await recorded.listByChannel(channelId, { before: oldest!.id, limit: 51 });
+
+    for (const { text, values } of queries) {
+      const { rows } = await pool.query(`EXPLAIN ${text}`, values);
+      const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
+      // « Index Cond » sur channel_id : PostgreSQL saute directement aux messages du channel.
+      // Avec l'ancien schéma, il parcourait la clé primaire (id seul) avec un simple « Filter »
+      // sur channel_id, en écartant un par un les 3000 messages de l'autre channel.
+      expect(plan).toMatch(/Index Cond: \(+channel_id = /);
+    }
+  });
+});

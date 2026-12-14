@@ -101,9 +101,10 @@ export function createMessageRepository(pool: Pool): MessageRepository {
     async listByChannel(channelId, { before, limit }) {
       // Les UUIDv7 sont triés par date d'envoi : « ORDER BY id DESC » donne les plus récents d'abord,
       // et « id < $2 » veut dire « envoyé avant le curseur ».
-      // Les deux requêtes correspondent exactement à l'index (channel_id, id DESC) WHERE deleted_at IS NULL :
-      // PostgreSQL va directement à la bonne position et ne lit que `limit` lignes, quelle que soit
+      // Les deux requêtes se lisent directement dans la clé primaire (channel_id, id) :
+      // PostgreSQL va à la bonne position et ne lit que `limit` lignes, quelle que soit
       // la taille de l'historique. Avec un OFFSET, il devrait lire puis jeter toutes les lignes sautées.
+      // (Voir la migration key-messages-by-channel pour la raison de cette clé primaire.)
       const { rows } =
         before === undefined
           ? await pool.query<Message>(
