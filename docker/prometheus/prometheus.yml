@@ -1,0 +1,21 @@
+# Prometheus reads /metrics of each service every 15 s, inside the Docker network.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: auth
+    static_configs:
+      - targets: ["auth:3003"]
+
+  - job_name: community
+    static_configs:
+      - targets: ["community:3001"]
+
+  # Uncomment when messaging is added to docker-compose.yml
+  # - job_name: messaging
+  #   static_configs:
+  #     - targets: ["messaging:3002"]

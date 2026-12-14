@@ -91,9 +91,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports:
+      # UI at http://localhost:9090, reachable only from your machine
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - auth
+      - community
+    restart: unless-stopped
+
 secrets:
   auth_private_key:
     file: ./backend/auth-private.pem
 
 volumes:
   pgdata:
+  prometheus-data:

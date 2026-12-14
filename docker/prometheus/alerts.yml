@@ -1,0 +1,47 @@
+# Alerts shown at http://localhost:9090/alerts (no notification sent: no Alertmanager yet).
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} does not answer on /metrics"
+
+      - alert: HighServerErrorRate
+        expr: |
+          sum by (service) (rate(http_requests_total{status_code=~"5.."}[5m]))
+            / sum by (service) (rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of {{ $labels.service }} requests end in a 5xx"
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "95% of {{ $labels.service }} requests take more than 1 s"
+
+  - name: security
+    rules:
+      - alert: RefreshTokenReused
+        expr: increase(auth_token_refreshes_total{outcome="reused"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "A refresh token was replayed: possible stolen session"
+
+      - alert: LoginBruteForce
+        expr: sum(rate(auth_login_attempts_total{outcome=~"invalid_credentials|rate_limited"}[5m])) * 60 > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 20 failed logins per minute"

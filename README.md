@@ -119,7 +119,13 @@ No private data in logs: no headers, query strings, IPs, emails, passwords or to
 ```bash
 curl http://localhost:3003/metrics
 ```
-Prometheus and Grafana are not set up yet.
+
+**Prometheus** (started by `docker compose up`): http://localhost:9090. It reads `/metrics` of each service every 15 s and keeps 15 days of history. Config in `docker/prometheus/`.
+- *Graph* tab: query metrics, e.g. `sum by (service) (rate(http_requests_total[5m]))` (requests per second).
+- *Status > Targets*: every service should be `UP`.
+- *Alerts*: service down, more than 5% of 5xx, slow requests, refresh token reused, login brute force. They are only shown in the UI (no Alertmanager yet, so no notification).
+
+A new service is added in `docker/prometheus/prometheus.yml` (`scrape_configs`). Grafana is not set up yet.
 
 ## TODO
 
