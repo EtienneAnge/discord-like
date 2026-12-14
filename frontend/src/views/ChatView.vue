@@ -11,6 +11,7 @@ import CommunityDialog from '../components/CommunityDialog.vue'
 import MemberList from '../components/MemberList.vue'
 import MessageList from '../components/MessageList.vue'
 import MessageForm from '../components/MessageForm.vue'
+import NotFound from '../components/NotFound.vue'
 import UserBadge from '../components/UserBadge.vue'
 
 const session = useSessionStore()
@@ -26,6 +27,8 @@ const {
   communities,
   channels,
   error,
+  communitiesLoaded,
+  channelsLoaded,
   loadCommunities,
   createCommunity,
   joinCommunity,
@@ -49,6 +52,15 @@ const community = computed(() => communities.value.find((c) => c.id === communit
 const channel = computed(() => channels.value.find((c) => c.id === channelId.value))
 const isOwner = computed(() => community.value?.ownerId === session.userId)
 
+// An id in the URL that is malformed, deleted, or of a community the user is not in
+const communityMissing = computed(
+  () => !!route.params.communityId && communitiesLoaded.value && !community.value,
+)
+const channelMissing = computed(
+  () => !!community.value && !!route.params.channelId && channelsLoaded.value && !channel.value,
+)
+const notFound = computed(() => communityMissing.value || channelMissing.value)
+
 const dialog = ref<InstanceType<typeof CommunityDialog>>()
 
 function openCommunity(target: Community) {
@@ -67,7 +79,7 @@ async function disconnect() {
 
 // Without a community in the URL, open the first one
 watch(communities, (list) => {
-  if (!communityId.value && list[0])
+  if (!route.params.communityId && list[0])
     router.replace({ name: 'chat', params: { communityId: list[0].id } })
 })
 
@@ -78,7 +90,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page" :class="{ 'in-channel': channel }">
+  <div class="page" :class="{ 'in-channel': channel || notFound }">
     <CommunityList
       class="communities"
       :communities="communities"
@@ -100,7 +112,21 @@ onMounted(async () => {
     </div>
 
     <main>
-      <header v-if="channel">
+      <NotFound
+        v-if="communityMissing"
+        title="Communauté introuvable"
+        text="Elle n'existe pas, a été supprimée, ou tu n'en es pas membre."
+        :back="{ name: 'chat' }"
+        back-label="Retour à mes communautés"
+      />
+      <NotFound
+        v-else-if="channelMissing"
+        title="Salon introuvable"
+        text="Ce salon n'existe pas ou a été supprimé."
+        :back="{ name: 'chat', params: { communityId } }"
+        back-label="Retour aux salons"
+      />
+      <header v-else-if="channel">
         <RouterLink
           class="back"
           :to="{ name: 'chat', params: { communityId } }"
@@ -110,8 +136,10 @@ onMounted(async () => {
         </RouterLink>
         <h1># {{ channel.name }}</h1>
       </header>
-      <p v-else class="hint">Bienvenue {{ session.username }}, choisis un salon.</p>
-      <p v-if="error || membersError || messagesError" role="alert">
+      <p v-else-if="channelsLoaded || !community" class="hint">
+        Bienvenue {{ session.username }}, choisis un salon.
+      </p>
+      <p v-if="error || (!notFound && (membersError || messagesError))" role="alert">
         {{ error || membersError || messagesError }}
       </p>
 
