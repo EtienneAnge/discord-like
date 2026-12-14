@@ -49,7 +49,10 @@ type MessageParams = ChannelParams & { messageId: string };
 export function messageRouter(messages: MessageService): Router {
   const router = Router({ mergeParams: true });
 
-  // Historique paginé par curseur : la première page sans `before`, puis `before` = nextCursor.
+  // Historique paginé par curseur : une liste de messages, du plus récent au plus ancien.
+  // Première page sans `before` ; pour la suivante, `before` = identifiant du plus ancien message reçu.
+  // Une page de moins de `limit` messages veut dire qu'on est arrivé au début du channel.
+  // (Format attendu par le frontend : frontend/src/composables/useMessages.ts.)
   router.get<"/", ChannelParams>("/", async (req, res) => {
     const channelId = parseId(req.params.channelId, "Channel not found");
     // Un paramètre invalide (limit=0, before=abc…) donne une 400 qui nomme le paramètre fautif.

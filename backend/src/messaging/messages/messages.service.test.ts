@@ -313,38 +313,25 @@ describe("MessageService.history", () => {
     return { ...context, sent };
   }
 
-  it("renvoie les messages du plus récent au plus ancien, sans curseur quand tout tient dans la page", async () => {
+  it("renvoie les messages du plus récent au plus ancien", async () => {
     const { service, sent } = await setupWithMessages(3);
 
-    const page = await service.history({ channelId, accessToken, limit: 10 });
-
-    expect(page).toEqual({ messages: sent.toReversed(), nextCursor: null });
+    expect(await service.history({ channelId, accessToken, limit: 10 })).toEqual(sent.toReversed());
   });
 
-  it("s'arrête à `limit` messages et donne le curseur de la page suivante", async () => {
+  it("s'arrête à `limit` messages : les plus récents", async () => {
     const { service, sent } = await setupWithMessages(5);
 
-    const page = await service.history({ channelId, accessToken, limit: 2 });
-
-    expect(page).toEqual({ messages: [sent[4], sent[3]], nextCursor: sent[3]!.id });
+    expect(await service.history({ channelId, accessToken, limit: 2 })).toEqual([sent[4], sent[3]]);
   });
 
-  it("ne donne pas de curseur quand il reste exactement `limit` messages", async () => {
-    // Le message en plus demandé à la base n'existe pas : inutile d'annoncer une page vide.
-    const { service, sent } = await setupWithMessages(2);
-
-    const page = await service.history({ channelId, accessToken, limit: 2 });
-
-    expect(page).toEqual({ messages: sent.toReversed(), nextCursor: null });
-  });
-
-  it("reprend juste avant le curseur reçu", async () => {
+  it("reprend juste avant le plus ancien message de la page précédente", async () => {
     const { service, sent } = await setupWithMessages(5);
     const first = await service.history({ channelId, accessToken, limit: 2 });
 
-    const second = await service.history({ channelId, accessToken, before: first.nextCursor!, limit: 2 });
+    const second = await service.history({ channelId, accessToken, before: first.at(-1)!.id, limit: 2 });
 
-    expect(second).toEqual({ messages: [sent[2], sent[1]], nextCursor: sent[1]!.id });
+    expect(second).toEqual([sent[2], sent[1]]);
   });
 
   it("vérifie l'appartenance au channel avec le token de l'utilisateur", async () => {

@@ -387,15 +387,15 @@ describe("GET /channels/:channelId/messages", () => {
   const get = (app: ReturnType<typeof createApp>, query = "") =>
     request(app).get(`${messagesUrl}${query}`).set("Authorization", `Bearer ${token}`);
 
-  it("renvoie par défaut les 50 messages les plus récents et le curseur de la suite", async () => {
+  const ids = (messages: { id: string }[]) => messages.map((m) => m.id);
+
+  it("renvoie par défaut une liste des 50 messages les plus récents", async () => {
     const { app, sent } = await setupWithMessages(51);
 
     const response = await get(app);
 
     expect(response.status).toBe(200);
-    expect(response.body.messages).toHaveLength(50);
-    expect(response.body.messages[0].id).toBe(sent[50]!.id);
-    expect(response.body.nextCursor).toBe(sent[1]!.id);
+    expect(ids(response.body)).toEqual(ids(sent.slice(1).toReversed()));
   });
 
   it("renvoie les messages au même format qu'à l'envoi, dates en ISO 8601", async () => {
@@ -403,33 +403,32 @@ describe("GET /channels/:channelId/messages", () => {
 
     const response = await get(app);
 
-    expect(response.body).toEqual({
-      messages: [{ ...sent[0], createdAt: sent[0]!.createdAt.toISOString() }],
-      nextCursor: null,
-    });
+    expect(response.body).toEqual([{ ...sent[0], createdAt: sent[0]!.createdAt.toISOString() }]);
   });
 
-  it("parcourt tout l'historique page par page, du plus récent au plus ancien", async () => {
+  it("parcourt tout l'historique page par page, comme le frontend", async () => {
+    // Comme useMessages.ts : `before` = le plus ancien message reçu, et une page incomplète
+    // veut dire qu'on est arrivé au début du channel.
     const { app, sent } = await setupWithMessages(5);
     const seen: string[] = [];
 
-    let response = await get(app, "?limit=2");
-    seen.push(...response.body.messages.map((m: { id: string }) => m.id));
-    while (response.body.nextCursor !== null) {
-      response = await get(app, `?limit=2&before=${response.body.nextCursor}`);
-      seen.push(...response.body.messages.map((m: { id: string }) => m.id));
+    let page: { id: string }[] = (await get(app, "?limit=2")).body;
+    seen.push(...ids(page));
+    while (page.length === 2 && seen.length <= sent.length) {
+      page = (await get(app, `?limit=2&before=${page.at(-1)!.id}`)).body;
+      seen.push(...ids(page));
     }
 
-    expect(seen).toEqual(sent.toReversed().map((m) => m.id));
+    expect(seen).toEqual(ids(sent.toReversed()));
   });
 
-  it("renvoie une page vide pour un channel sans message", async () => {
+  it("renvoie une liste vide pour un channel sans message", async () => {
     const { app } = await setupWithMessages(0);
 
     const response = await get(app);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ messages: [], nextCursor: null });
+    expect(response.body).toEqual([]);
   });
 
   it("ne renvoie pas les messages supprimés", async () => {
@@ -438,7 +437,7 @@ describe("GET /channels/:channelId/messages", () => {
 
     const response = await get(app);
 
-    expect(response.body.messages.map((m: { id: string }) => m.id)).toEqual([sent[0]!.id]);
+    expect(ids(response.body)).toEqual([sent[0]!.id]);
   });
 
   it.each([
