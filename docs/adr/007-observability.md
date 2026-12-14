@@ -46,5 +46,4 @@ Le code est commun à tous les services (`backend/src/observability/`), chaque s
 * Un incident se diagnostique en partant d'une alerte, puis d'un `requestId` dans les logs.
 * Les alertes sont évaluées mais **pas encore envoyées** : il manque Alertmanager (vers un canal de discussion ou un e-mail d'astreinte).
 * Pas encore de tableau de bord : Grafana branché sur Prometheus.
-* Pas de traces distribuées : à terme **OpenTelemetry**, en réutilisant l'identifiant de corrélation, pour voir le temps passé dans chaque service d'une même requête.
-* La route de messaging n'est pas encore lue par Prometheus (bloc commenté dans `prometheus.yml`) : à activer avec le service.
+* Pas de traces distribuées : à terme **OpenTelemetry**, en réutilisant l'identifiant de corrélation, pour voir le temps passé dans chaque service d'une même requête (par exemple messaging qui attend community).

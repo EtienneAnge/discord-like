@@ -15,7 +15,7 @@ Un conteneur **nginx** (`docker/gateway/nginx.conf`) est le **seul point d'entr�
   |---|---|
   | `/auth/`, `/users/` | auth |
   | `/communities`, `/channels/` | community |
-  | `/channels/:id/messages` | messaging (route à activer avec le service) |
+  | `/channels/:id/messages` | messaging |
   | `/friends`, `/status` | social |
 
 * **Identifiant de corrélation** : nginx reprend l'en-tête `X-Request-Id` du client s'il est bien formé (`[A-Za-z0-9._-]{1,128}`), sinon il en génère un, et le transmet au service ([ADR 007](007-observability.md)).
@@ -24,10 +24,11 @@ Un conteneur **nginx** (`docker/gateway/nginx.conf`) est le **seul point d'entr�
 * Toute autre URL répond `404`. `GET /health` répond directement, sans dépendre d'un service.
 * Le front n'utilise qu'une adresse (`VITE_API_URL`, par défaut `http://localhost:8080`).
 
-La route des messages devra être une expression régulière, prioritaire sur le préfixe `/channels/` de community :
+Les messages vivent sous `/channels/:id/messages` mais appartiennent à messaging, alors que `/channels/` appartient à community. Leur route est donc une expression régulière, que nginx fait passer avant les préfixes :
 
 ```nginx
-location ~ ^/channels/[^/]+/messages { proxy_pass http://messaging:3002; }
+location ~ ^/channels/[^/]+/messages(/|$) { proxy_pass http://messaging:3002; }
+location /channels/                       { proxy_pass http://community:3001; }
 ```
 
 ## 3. Alternatives écartées

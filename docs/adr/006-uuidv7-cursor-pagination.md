@@ -19,7 +19,8 @@ Les identifiants sont créés par plusieurs services, et à terme par plusieurs 
 GET /channels/:channelId/messages?limit=50&before=<id du plus ancien message affiché>
 ```
 * Réponse : au plus `limit` messages (défaut 50, maximum 100) dont l'id est inférieur à `before`, du plus récent au plus ancien.
-* Requête : `WHERE channel_id = $1 AND id < $2 AND deleted_at IS NULL ORDER BY id DESC LIMIT $3`, servie directement par l'index partiel `(channel_id, id DESC) WHERE deleted_at IS NULL`.
+* Requête : `WHERE channel_id = $1 AND id < $2 AND deleted_at IS NULL ORDER BY id DESC LIMIT $3`, servie directement par la clé primaire `(channel_id, id)` ([ADR 004](004-postgresql-then-wide-column-for-messages.md)).
+* `limit` ou `before` invalides : `400`. Implémenté dans `backend/src/messaging/messages/` et décrit dans [`openapi.messaging.yaml`](../../backend/openapi.messaging.yaml).
 * Une page incomplète signifie qu'il n'y a plus de messages plus anciens.
 
 ## 3. Alternatives écartées

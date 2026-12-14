@@ -93,7 +93,7 @@ Trois modes de communication, choisis selon le besoin ([ADR 002](adr/002-microse
 
 - **JWT vérifié localement** : aucun service n'appelle auth pour authentifier une requête.
 - **REST synchrone** quand une réponse est nécessaire tout de suite (messaging demande à community si l'utilisateur est membre du salon).
-- **Événements** quand un service se contente d'informer (`message.created`, `message.updated`, `message.deleted`). Aujourd'hui ils sont seulement journalisés ; le service temps réel s'y branchera.
+- **Événements** quand un service se contente d'informer (`message.created`, `message.updated`, `message.deleted`, publiés par messaging après l'écriture en base, voir `backend/src/messaging/events.ts`). Aujourd'hui ils sont seulement journalisés, sans le contenu des messages ; le service temps réel s'y branchera.
 
 ## 3. Observabilité
 

@@ -37,7 +37,7 @@ sequenceDiagram
 
 * **Connexion** : `GET /ws` via la gateway (en-têtes `Upgrade`), authentifiée par le JWT ([ADR 003](003-jwt-rs256-jwks.md)) ; à l'expiration du token, le client envoie le nouveau sur la connexion ouverte, sinon le serveur la ferme.
 * **Abonnements** : le client s'abonne aux salons qu'il affiche ; le serveur vérifie l'appartenance auprès de community avant d'accepter.
-* **Événements** : ceux que messaging produit déjà (`message.created`, `message.updated`, `message.deleted` dans `events.ts`, aujourd'hui seulement journalisés), plus `status.changed` (social) et `typing` (envoyé par le client, jamais stocké).
+* **Événements** : ceux que messaging produit déjà (`message.created`, `message.updated`, `message.deleted` dans `backend/src/messaging/events.ts`, aujourd'hui seulement journalisés), plus `status.changed` (social) et `typing` (envoyé par le client, jamais stocké).
 * **Plusieurs instances** : messaging publie dans Redis pub/sub sur le canal `channel:<id>` ; chaque instance de `realtime` s'abonne aux canaux de ses propres clients. N'importe quelle instance peut donc servir n'importe quel client, sans affinité de session.
 * **Reconnexion** : le client se reconnecte avec un délai croissant et aléatoire (1 s, 2 s, 4 s… jusqu'à 30 s), puis recharge la dernière page par REST pour rattraper ce qu'il a manqué. La base reste la source de vérité ; le WebSocket ne fait que notifier.
 * **Présence** : chaque connexion rafraîchit une clé Redis `presence:<userId>` avec expiration (30 s), ce qui remplace le statut « en ligne » déclaratif actuel ([ADR 001](001-social-module.md)).

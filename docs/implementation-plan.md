@@ -21,21 +21,17 @@ Ordre de réalisation du projet : ce qui est livré, ce qui reste pour le MVP, p
 |---|---|---|---|---|
 | 2.1 | Service community : communautés, invitations, membres, salons, OpenAPI | Etienne | 1.3, 1.4 | ✅ US-10 à 15, 20, 21 |
 | 2.2 | Service social : amis, statuts | Mathis | 1.3, 1.4 | ✅ [ADR 001](adr/001-social-module.md) · US-40 à 42 |
-| 2.3 | Service messaging : envoi, historique paginé, modification, suppression, contrôle d'appartenance auprès de community | Celia | 2.1 | 🚧 [spec](../backend/openapi.messaging.yaml) · US-30 à 32 |
+| 2.3 | Service messaging : envoi, historique paginé, modification, suppression, contrôle d'appartenance auprès de community | Celia | 2.1 | ✅ [spec](../backend/openapi.messaging.yaml) · US-30 à 32 |
 | 2.4 | Front : connexion, profil, liste des membres, amis | Lisa | 1.3, 2.2 | ✅ |
 | 2.5 | Front : communautés, salons, messages, thème, 404, mobile | Etienne | 2.1, 2.3 | ✅ US-33, 50 à 54 |
 | 2.6 | Front : mise à jour des messages par polling | Etienne | 2.3 | ✅ [ADR 009](adr/009-polling-before-websocket.md) |
 
 ### Reste à faire avant la livraison (15/12, 20 h)
 
-1. **Messaging** (Celia) : routes `GET`, `PATCH`, `DELETE` conformes à la spec, tests, puis branchement :
-   * service et `messaging-migrate` dans `docker-compose.yml` ;
-   * route de la gateway (`location ~ ^/channels/[^/]+/messages`) ;
-   * bloc `messaging` dans `docker/prometheus/prometheus.yml`.
-2. **Tests du service community** (Etienne) : routes, permissions propriétaire / membre, 404 pour un non-membre.
-3. **Intégration continue** : workflow GitHub qui lance lint, type-check et tests du backend et du front à chaque pull request.
-4. **Finitions front** : titre et `lang` de `index.html`, README du front, erreur de lint sur `Avatar.vue`.
-5. **Vérification de bout en bout** : `docker compose up` sur une machine propre en suivant uniquement le README.
+1. **Tests du service community** (Etienne) : routes, permissions propriétaire / membre, 404 pour un non-membre.
+2. **Intégration continue** : workflow GitHub qui lance lint, type-check et tests du backend et du front à chaque pull request.
+3. **Finitions front** : titre et `lang` de `index.html`, README du front, erreur de lint sur `Avatar.vue`.
+4. **Vérification de bout en bout** : `docker compose up` sur une machine propre en suivant uniquement le README.
 
 **Critère de fin du MVP** : deux utilisateurs créent un compte, l'un crée une communauté, l'autre la rejoint par le code, et ils échangent des messages dans un salon qui se mettent à jour sans recharger la page.
 
