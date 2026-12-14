@@ -113,6 +113,41 @@ services:
       retries: 5
     restart: unless-stopped
 
+  messaging-migrate:
+    build: ./backend
+    command: ["npx", "node-pg-migrate", "up", "-m", "migrations/messaging"]
+    environment:
+      DATABASE_URL: postgres://messaging:messaging@postgres:5432/messaging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  messaging:
+    build: ./backend
+    command: ["node", "dist/messaging/index.js"]
+    ports:
+      - "3002:3002"
+    environment:
+      DATABASE_URL: postgres://messaging:messaging@postgres:5432/messaging
+      # Clés publiques d'auth, pour vérifier les tokens sans appeler auth à chaque requête.
+      AUTH_JWKS_URL: http://auth:3003/auth/.well-known/jwks.json
+      # Interrogé à chaque requête pour vérifier que l'utilisateur est membre du channel.
+      COMMUNITY_SERVICE_URL: http://community:3001
+    depends_on:
+      messaging-migrate:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
+      community:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   gateway:
     image: nginx:1.29-alpine
     ports:
@@ -125,6 +160,8 @@ services:
       community:
         condition: service_healthy
       social:
+        condition: service_healthy
+      messaging:
         condition: service_healthy
     restart: unless-stopped
 
@@ -143,6 +180,7 @@ services:
       - auth
       - community
       - social
+      - messaging
     restart: unless-stopped
 
 secrets:

@@ -28,7 +28,7 @@ The backend is split into services. Each service has its own database and runs i
 | **Social** | Mathis | Friends, friend requests, profile status | Changes independently of accounts. Own database |
 | **Messaging** | Celia | Send, edit and delete messages, paginated history | Biggest read/write load, must scale on its own. Its database can change later (Cassandra/ScyllaDB) without touching the rest |
 | **Real-time (WebSocket)** | to assign | Push new messages, online status, "is typing" | Keeps connections open (stateful), so it scales differently from the REST APIs. Redis pub/sub between instances |
-| **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels`, `/friends`, `/status`, later `/messages` and `/ws` | One entry point for the frontend. Not a business service |
+| **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels` (`/channels/:id/messages` to messaging), `/friends`, `/status`, later `/ws` | One entry point for the frontend. Not a business service |
 
 How services talk to each other:
 - **JWT checked locally**: auth signs tokens with its private key, other services check them with its public key (`/auth/.well-known/jwks.json`). No call to auth per request.
@@ -41,7 +41,7 @@ cd backend && npm install && npm run keys:auth && cd ..
 docker compose up --build
 ```
 - API gateway: http://localhost:8080, the address the front-end uses
-- Direct access to a service, for development: Auth http://localhost:3003, Community http://localhost:3001, Social http://localhost:3004
+- Direct access to a service, for development: Auth http://localhost:3003, Community http://localhost:3001, Messaging http://localhost:3002, Social http://localhost:3004
 - Prometheus: http://localhost:9090
 
 The front-end is not part of Docker Compose: start it separately (see [Frontend](#frontend)).
@@ -131,7 +131,7 @@ Shared code in `backend/src/observability/`, used by every service.
 
 **Logs**: one JSON line per event on stdout, one line per request (`info`, `warn` for 4xx, `error` for 5xx). Set the level with `LOG_LEVEL`.
 ```bash
-docker compose logs -f auth community social gateway   # with Docker
+docker compose logs -f auth community messaging social gateway   # with Docker
 npm run dev:auth | npx pino-pretty              # without Docker, readable output
 ```
 No private data in logs: no headers, query strings, IPs, emails, passwords or tokens. Users are identified by `userId` only.
