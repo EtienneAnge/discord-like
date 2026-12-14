@@ -1,10 +1,13 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:8080'
-export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:8080'
-export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? 'http://localhost:8080'
-export const socialUrl = import.meta.env.VITE_SOCIAL_URL ?? 'http://localhost:8080'
+// Every call goes through the API gateway (nginx), which routes each path to its service.
+// A service can still be reached directly by setting its own variable (e.g. VITE_AUTH_URL).
+export const gatewayUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+export const authUrl = import.meta.env.VITE_AUTH_URL ?? gatewayUrl
+export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? gatewayUrl
+export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? gatewayUrl
+export const socialUrl = import.meta.env.VITE_SOCIAL_URL ?? gatewayUrl
 
 export const useSessionStore = defineStore('session', () => {
   const token = ref(localStorage.getItem('token') ?? '')

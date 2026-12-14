@@ -8,6 +8,7 @@ cd frontend
 npm install
 npm run dev
 ```
+The frontend calls the API gateway at `http://localhost:8080` (start it with `docker compose up`). To use another address, set `VITE_API_URL`.
 
 
 ## Backend
