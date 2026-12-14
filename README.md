@@ -1,9 +1,33 @@
 # Discord like web app (Micro-service and frontend project)
 
-Design documents (architecture, ADRs, user stories, implementation plan, API specs): see [docs/](docs/README.md).
+## Documentation
+The design documents are in [`docs/`](docs/README.md), written in French:
+
+| Document | What it contains |
+|---|---|
+| [Architecture](docs/architecture.md) | Diagrams of the delivered and target architecture |
+| [ADRs](docs/adr/) | Architecture decisions and why they were made |
+| [User stories](docs/user-stories.md) | Features, acceptance criteria and status |
+| [Implementation plan](docs/implementation-plan.md) | What is done, what is left, what is designed for later |
+
+### How to read it
+- **On GitHub**: open [`docs/README.md`](docs/README.md). GitHub renders the Markdown and the Mermaid diagrams, nothing to install.
+- **Locally in VS Code**: open a `.md` file and press `Ctrl+Shift+V` (`Cmd+Shift+V` on macOS) for the preview. The diagrams need the *Markdown Preview Mermaid Support* extension (`bierner.markdown-mermaid`).
+
+### API documentation (OpenAPI)
+| Service | Specification | Interactive page |
+|---|---|---|
+| auth | [`backend/openapi.auth.yaml`](backend/openapi.auth.yaml) | see below |
+| community | generated from the code | http://localhost:3001/docs (Swagger UI, with the stack running) |
+| messaging | [`backend/openapi.messaging.yaml`](backend/openapi.messaging.yaml) | see below |
+| social | [`backend/openapi.social.yaml`](backend/openapi.social.yaml) | see below |
+
+To browse a YAML specification as a page:
+- paste the file into https://editor.swagger.io (rendered on the right);
+- or, in VS Code, install the *OpenAPI (Swagger) Editor* extension (`42Crunch.vscode-openapi`), open the file and click the preview icon at the top right.
 
 ## Frontend
-Vue 3 app: sign up and sign in (email or Google), profile, communities and text channels, member list with status, friends, light and dark themes.
+Vue 3 app: sign up and sign in (email or Google), profile, communities, text channels and messages, member list with status, friends, light and dark themes.
 
 ### Start
 Needs Node.js 22.18+ or 24.12+, and the backend running (see [Run everything](#run-everything)).
