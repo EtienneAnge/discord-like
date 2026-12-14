@@ -72,7 +72,42 @@ describe("GET /ready", () => {
     const response = await request(app).get("/ready");
 
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ status: "unavailable" });
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.body).toEqual({
+      type: "about:blank",
+      title: "Service Unavailable",
+      status: 503,
+      detail: "Database not reachable",
+    });
+  });
+});
+
+describe("erreurs renvoyées par l'application", () => {
+  it("répond 404 problem+json pour une route inconnue", async () => {
+    const response = await request(buildApp()).get("/nexiste-pas");
+
+    expect(response.status).toBe(404);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+  });
+
+  it("répond 400 pour un JSON mal formé", async () => {
+    const response = await request(buildApp())
+      .post(messagesUrl)
+      .set("Content-Type", "application/json")
+      .send('{"content": "oubli de la fin');
+
+    expect(response.status).toBe(400);
+    expect(response.body.detail).toBe("Malformed JSON");
+  });
+
+  it("répond 413 pour un corps de requête trop gros", async () => {
+    // Au-delà de 100 ko (limite par défaut d'express.json), la requête est refusée
+    // avant même d'être lue en entier : protège la mémoire du service.
+    const response = await request(buildApp())
+      .post(messagesUrl)
+      .send({ content: "a".repeat(200_000) });
+
+    expect(response.status).toBe(413);
   });
 });
 

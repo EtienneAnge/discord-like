@@ -2,8 +2,10 @@ import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
+import { problem } from "../auth/problem.js";
 import { metricsHandler, observability } from "../observability/http.js";
 import { createMetrics, type Metrics } from "../observability/metrics.js";
+import { errorHandler, notFoundHandler } from "./errors.js";
 
 export interface AppDependencies {
   logger: Logger;
@@ -48,7 +50,7 @@ export function createApp({
       res.json({ status: "ready" });
     } catch (error) {
       req.log.warn(error, "database not reachable");
-      res.status(503).json({ status: "unavailable" });
+      problem(res, 503, "Database not reachable");
     }
   });
 
@@ -58,6 +60,10 @@ export function createApp({
   // Toutes les routes de messages exigent un token valide émis par le service auth.
   // La vérification est locale (clés publiques d'auth) : aucun appel à auth par requête.
   app.use("/channels/:channelId/messages", verifyJwt);
+
+  // Toujours en dernier : d'abord « aucune route trouvée », puis le gestionnaire d'erreurs.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
