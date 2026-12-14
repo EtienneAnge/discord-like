@@ -1,5 +1,8 @@
 import { ref, watch, type Ref } from 'vue'
-import { useSessionStore, communityUrl } from '../stores/session'
+import { communityUrl } from '../stores/session'
+import { apiRequest, errorMessage } from './api'
+
+export { errorMessage }
 
 export interface Community {
   id: string
@@ -20,26 +23,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && UUID.test(value)
 
-export function errorMessage(error: unknown) {
-  const offline = error instanceof TypeError || error instanceof SyntaxError
-  return offline ? 'Service indisponible.' : (error as Error).message
-}
-
 export function useCommunities(communityId: Ref<string>) {
-  const session = useSessionStore()
   const communities = ref<Community[]>([])
   const channels = ref<Channel[]>([])
   const error = ref('')
+  // Until the lists arrive, an id missing from them may still exist: not "not found" yet
+  const communitiesLoaded = ref(false)
+  const channelsLoaded = ref(false)
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const response = await session.authFetch(`${communityUrl}${path}`, {
-      ...init,
-      headers: init.body ? { 'content-type': 'application/json' } : {},
-    })
-    const data = response.status === 204 ? null : await response.json()
-    if (!response.ok) throw new Error(data?.detail ?? 'Erreur inattendue.')
-    return data as T
-  }
+  const request = <T>(path: string, init: RequestInit = {}) =>
+    apiRequest<T>(`${communityUrl}${path}`, init)
 
   const post = <T>(path: string, body: object) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body) })
@@ -48,6 +41,7 @@ export function useCommunities(communityId: Ref<string>) {
     error.value = ''
     try {
       communities.value = await request<Community[]>('/communities')
+      communitiesLoaded.value = true
     } catch (e) {
       error.value = errorMessage(e)
     }
@@ -56,11 +50,15 @@ export function useCommunities(communityId: Ref<string>) {
   async function loadChannels(id: string) {
     error.value = ''
     channels.value = []
+    channelsLoaded.value = false
     if (!id) return
     try {
       const list = await request<Channel[]>(`/communities/${id}/channels`)
       // Ignore the answer if the user switched community in the meantime
-      if (id === communityId.value) channels.value = list
+      if (id === communityId.value) {
+        channels.value = list
+        channelsLoaded.value = true
+      }
     } catch (e) {
       error.value = errorMessage(e)
     }
@@ -79,6 +77,32 @@ export function useCommunities(communityId: Ref<string>) {
     return add(await post<Community>('/communities/join', { inviteCode }))
   }
 
+  // The caller removes it from the list (forgetCommunity) once it has moved away from it
+  async function leaveCommunity(id: string) {
+    await request<null>(`/communities/${id}/leave`, { method: 'POST' })
+  }
+
+  function forgetCommunity(id: string) {
+    communities.value = communities.value.filter((c) => c.id !== id)
+  }
+
+  async function renameChannel(id: string, name: string) {
+    const renamed = await request<Channel>(`/channels/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    })
+    channels.value = channels.value.map((c) => (c.id === id ? renamed : c))
+  }
+
+  // Like leaveCommunity: the caller calls forgetChannel once it has moved away from it
+  async function deleteChannel(id: string) {
+    await request<null>(`/channels/${id}`, { method: 'DELETE' })
+  }
+
+  function forgetChannel(id: string) {
+    channels.value = channels.value.filter((c) => c.id !== id)
+  }
+
   async function createChannel(name: string) {
     const channel = await post<Channel>(`/communities/${communityId.value}/channels`, { name })
     channels.value.push(channel)
@@ -91,9 +115,16 @@ export function useCommunities(communityId: Ref<string>) {
     communities,
     channels,
     error,
+    communitiesLoaded,
+    channelsLoaded,
     loadCommunities,
     createCommunity,
     joinCommunity,
+    leaveCommunity,
+    forgetCommunity,
     createChannel,
+    renameChannel,
+    deleteChannel,
+    forgetChannel,
   }
 }

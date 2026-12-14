@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore, authUrl } from '../stores/session'
+import ThemePicker from '../components/ThemePicker.vue'
 import Avatar from '../components/Avatar.vue'
 
 const session = useSessionStore()
@@ -88,6 +89,11 @@ async function save() {
 
     <p :role="failed ? 'alert' : 'status'">{{ message }}</p>
 
+    <section aria-labelledby="appearance">
+      <h2 id="appearance">Apparence</h2>
+      <ThemePicker />
+    </section>
+
     <button type="button" @click="router.push('/chat')">Retour</button>
     <button type="button" @click="disconnect">Se déconnecter</button>
   </main>
@@ -110,6 +116,19 @@ main {
 
 .big {
   align-self: center;
+}
+
+section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: bold;
 }
 
 input,

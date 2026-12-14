@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
 import { isUuid, useCommunities, type Community } from '../composables/useCommunities'
 import { useMembers } from '../composables/useMembers'
+import { useMessages } from '../composables/useMessages'
 import CommunityList from '../components/CommunityList.vue'
 import ChannelList from '../components/ChannelList.vue'
 import CommunityDialog from '../components/CommunityDialog.vue'
 import MemberList from '../components/MemberList.vue'
+import MessageList from '../components/MessageList.vue'
+import MessageForm from '../components/MessageForm.vue'
+import NotFound from '../components/NotFound.vue'
+import ChannelHeader from '../components/ChannelHeader.vue'
 import UserBadge from '../components/UserBadge.vue'
 
 const session = useSessionStore()
@@ -23,16 +28,44 @@ const {
   communities,
   channels,
   error,
+  communitiesLoaded,
+  channelsLoaded,
   loadCommunities,
   createCommunity,
   joinCommunity,
+  leaveCommunity,
+  forgetCommunity,
   createChannel,
+  renameChannel,
+  deleteChannel,
+  forgetChannel,
 } = useCommunities(communityId)
 const { members, error: membersError } = useMembers(communityId)
+const {
+  messages,
+  error: messagesError,
+  loading: messagesLoading,
+  hasOlder,
+  loadOlder,
+  send,
+  edit,
+  remove,
+} = useMessages(channelId)
+
+const authors = computed(() => new Map(members.value.map((member) => [member.id, member])))
 
 const community = computed(() => communities.value.find((c) => c.id === communityId.value))
 const channel = computed(() => channels.value.find((c) => c.id === channelId.value))
 const isOwner = computed(() => community.value?.ownerId === session.userId)
+
+// An id in the URL that is malformed, deleted, or of a community the user is not in
+const communityMissing = computed(
+  () => !!route.params.communityId && communitiesLoaded.value && !community.value,
+)
+const channelMissing = computed(
+  () => !!community.value && !!route.params.channelId && channelsLoaded.value && !channel.value,
+)
+const notFound = computed(() => communityMissing.value || channelMissing.value)
 
 const dialog = ref<InstanceType<typeof CommunityDialog>>()
 
@@ -45,6 +78,26 @@ async function createAndOpenChannel(name: string) {
   router.push({ name: 'chat', params: { communityId: created.communityId, channelId: created.id } })
 }
 
+async function leaveAndMoveOn() {
+  const id = communityId.value
+  await leaveCommunity(id)
+  // Move to another community first: removing it from the list while it is still open
+  // would show "not found" for a moment
+  const next = communities.value.find((c) => c.id !== id)
+  await router.push({ name: 'chat', params: { communityId: next?.id } })
+  forgetCommunity(id)
+}
+
+const renameOpenChannel = (name: string) => renameChannel(channelId.value, name)
+
+async function deleteAndClose() {
+  const id = channelId.value
+  await deleteChannel(id)
+  // Same order as when leaving a community: close the channel, then drop it from the list
+  await router.push({ name: 'chat', params: { communityId: communityId.value } })
+  forgetChannel(id)
+}
+
 async function disconnect() {
   await session.logout()
   router.push('/login')
@@ -52,7 +105,7 @@ async function disconnect() {
 
 // Without a community in the URL, open the first one
 watch(communities, (list) => {
-  if (!communityId.value && list[0])
+  if (!route.params.communityId && list[0])
     router.replace({ name: 'chat', params: { communityId: list[0].id } })
 })
 
@@ -63,7 +116,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page" :class="{ 'in-channel': channel }">
+  <div class="page" :class="{ 'in-channel': channel || notFound }">
     <CommunityList
       class="communities"
       :communities="communities"
@@ -79,24 +132,60 @@ onMounted(async () => {
       :selected-id="channelId"
       :is-owner="isOwner"
       :create="createAndOpenChannel"
+      :leave="leaveAndMoveOn"
     />
     <div v-else class="channels empty">
       <p>Crée ou rejoins une communauté avec le bouton +.</p>
     </div>
 
     <main>
-      <header v-if="channel">
-        <RouterLink
-          class="back"
-          :to="{ name: 'chat', params: { communityId } }"
-          aria-label="Retour aux salons"
-        >
-          ←
-        </RouterLink>
-        <h1># {{ channel.name }}</h1>
-      </header>
-      <p v-else class="hint">Bienvenue {{ session.username }}, choisis un salon.</p>
-      <p v-if="error || membersError" role="alert">{{ error || membersError }}</p>
+      <NotFound
+        v-if="communityMissing"
+        title="Communauté introuvable"
+        text="Elle n'existe pas, a été supprimée, ou tu n'en es pas membre."
+        :back="{ name: 'chat' }"
+        back-label="Retour à mes communautés"
+      />
+      <NotFound
+        v-else-if="channelMissing"
+        title="Salon introuvable"
+        text="Ce salon n'existe pas ou a été supprimé."
+        :back="{ name: 'chat', params: { communityId } }"
+        back-label="Retour aux salons"
+      />
+      <ChannelHeader
+        v-else-if="channel"
+        :channel="channel"
+        :is-owner="isOwner"
+        :rename="renameOpenChannel"
+        :remove="deleteAndClose"
+      />
+      <p v-else-if="channelsLoaded || !community" class="hint">
+        Bienvenue {{ session.username }}, choisis un salon.
+      </p>
+      <p v-if="error || (!notFound && (membersError || messagesError))" role="alert">
+        {{ error || membersError || messagesError }}
+      </p>
+
+      <template v-if="channel">
+        <MessageList
+          :messages="messages"
+          :authors="authors"
+          :current-user-id="session.userId"
+          :has-older="hasOlder"
+          :loading="messagesLoading"
+          :edit="edit"
+          :remove="remove"
+          @load-older="loadOlder"
+        />
+        <MessageForm
+          :key="channel.id"
+          :label="`Message dans # ${channel.name}`"
+          :placeholder="`Écrire dans # ${channel.name}`"
+          submit-label="Envoyer"
+          :submit="send"
+        />
+      </template>
     </main>
 
     <UserBadge
@@ -149,32 +238,10 @@ main {
   grid-area: main;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
   min-width: 0;
   padding: 1rem;
-  overflow-y: auto;
-}
-
-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-h1 {
-  font-size: 1.2rem;
-  font-weight: bold;
-  overflow-wrap: anywhere;
-}
-
-.back {
-  display: none;
-  padding: 0 0.5rem;
-  color: inherit;
-  font-size: 1.3rem;
-  text-decoration: none;
+  overflow: hidden;
 }
 
 .hint,
@@ -213,10 +280,6 @@ h1 {
   .in-channel .channels,
   .in-channel .badge {
     display: none;
-  }
-
-  .back {
-    display: block;
   }
 }
 </style>

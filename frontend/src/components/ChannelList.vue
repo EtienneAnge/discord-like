@@ -9,6 +9,7 @@ const props = defineProps<{
   selectedId: string
   isOwner: boolean
   create: (name: string) => Promise<unknown>
+  leave: () => Promise<unknown>
 }>()
 
 const adding = ref(false)
@@ -30,6 +31,16 @@ async function submit() {
   }
 }
 
+async function confirmLeave() {
+  if (!confirm(`Quitter la communauté ${props.community.name} ?`)) return
+  message.value = ''
+  try {
+    await props.leave()
+  } catch (error) {
+    message.value = errorMessage(error)
+  }
+}
+
 async function copyInvite() {
   try {
     await navigator.clipboard.writeText(props.community.inviteCode)
@@ -42,7 +53,11 @@ async function copyInvite() {
 
 <template>
   <nav aria-labelledby="community-name">
-    <h2 id="community-name">{{ community.name }}</h2>
+    <div class="title">
+      <h2 id="community-name">{{ community.name }}</h2>
+      <!-- The owner cannot leave: they delete the community instead -->
+      <button v-if="!isOwner" type="button" class="leave" @click="confirmLeave">Quitter</button>
+    </div>
 
     <p class="invite">
       Invitation : <code>{{ community.inviteCode }}</code>
@@ -146,6 +161,11 @@ button {
 
 button:hover {
   background: var(--color-background-mute);
+}
+
+.leave {
+  flex: none;
+  font-size: 0.8rem;
 }
 
 .message:empty {
