@@ -52,12 +52,20 @@ export const useSessionStore = defineStore('session', () => {
 
   async function refresh() {
     try {
-      save(await post('token', { grant_type: 'refresh_token', refresh_token: refreshToken.value }))
+      const latest = localStorage.getItem('refresh_token') ?? ''
+      save(await post('token', { grant_type: 'refresh_token', refresh_token: latest }))
       return true
     } catch {
       clear()
       return false
     }
+  }
+
+  let pending: Promise<boolean> | null = null
+
+  function refreshOnce() {
+    pending ??= refresh().finally(() => (pending = null))
+    return pending
   }
 
   async function setStatus(status: 'ONLINE' | 'OFFLINE') {
@@ -86,7 +94,7 @@ export const useSessionStore = defineStore('session', () => {
         headers: { ...options.headers, authorization: `Bearer ${token.value}` },
       })
     let response = await send()
-    if (response.status === 401 && (await refresh())) response = await send()
+    if (response.status === 401 && (await refreshOnce())) response = await send()
     return response
   }
 
