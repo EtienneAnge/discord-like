@@ -111,16 +111,12 @@ paths:
         - { name: code, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
-        "200":
-          description: Signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TokenPair"
+        "302":
+          description: >
+            Redirect to the front-end login page. The URL fragment holds `token` and `refresh_token`,
+            or `error` (`refused`, `email_taken`).
         "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
   /auth/.well-known/jwks.json:
     get:
