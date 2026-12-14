@@ -4,6 +4,10 @@ import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db.js";
+import { createLogMessageEvents } from "./events.js";
+import { createCommunityClient } from "./membership.js";
+import { createMessageRepository } from "./messages/messages.repository.js";
+import { createMessageService } from "./messages/messages.service.js";
 
 const config = loadConfig();
 const logger = createLogger("messaging", config.LOG_LEVEL);
@@ -20,6 +24,11 @@ const app = createApp({
     jwksUrl: config.AUTH_JWKS_URL,
     issuer: config.JWT_ISSUER,
     audience: config.JWT_AUDIENCE,
+  }),
+  messages: createMessageService({
+    repository: createMessageRepository(pool),
+    membership: createCommunityClient({ baseUrl: config.COMMUNITY_SERVICE_URL }),
+    events: createLogMessageEvents(logger),
   }),
 });
 

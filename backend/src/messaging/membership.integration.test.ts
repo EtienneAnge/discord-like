@@ -1,32 +1,21 @@
-import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { createLocalJWKSet } from "jose";
 import { runner } from "node-pg-migrate";
 import { Pool } from "pg";
 import { pino } from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadConfig as loadAuthConfig } from "../auth/config.js";
-import { createTokenIssuer } from "../auth/token.js";
 import { createApp as createCommunityApp } from "../community/app.js";
 import { channelStore } from "../community/channels.js";
 import { communityStore } from "../community/communities.js";
-import { createVerifyJwt } from "../middlewares/verifyJwt.js";
 import { createCommunityClient, type MembershipChecker } from "./membership.js";
+import { createTestAuth } from "./testing/auth.js";
 
 // Test de contrat : notre client interroge le VRAI service community (son code, ses migrations,
 // une vraie base PostgreSQL jetable) avec de vrais tokens du service auth.
 // Si Etienne change le comportement de GET /channels/:id, ce test le signalera.
-const authConfig = loadAuthConfig({
-  DATABASE_URL: "postgres://auth:auth@localhost:5432/auth",
-  PRIVATE_KEY_PATH: "unused",
-});
-const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const tokens = createTokenIssuer(
-  authConfig,
-  privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
-);
+const auth = createTestAuth();
 
 let container: StartedPostgreSqlContainer;
 let pool: Pool;
@@ -54,11 +43,7 @@ beforeAll(async () => {
     logger: pino({ level: "silent" }),
     communities,
     channels,
-    verifyJwt: createVerifyJwt({
-      keys: createLocalJWKSet(tokens.jwks),
-      issuer: authConfig.JWT_ISSUER,
-      audience: authConfig.JWT_AUDIENCE,
-    }),
+    verifyJwt: auth.verifyJwt,
     checkDatabase: async () => {},
   });
   server = communityApp.listen(0);
@@ -88,7 +73,7 @@ describe("isChannelMember, avec le vrai service community", () => {
     const ownerId = randomUUID();
     const { channel } = await createChannel(ownerId);
 
-    expect(await client.isChannelMember(channel.id, tokens.issue(ownerId))).toBe(true);
+    expect(await client.isChannelMember(channel.id, auth.tokenFor(ownerId))).toBe(true);
   });
 
   it("true pour un utilisateur qui a rejoint la communauté", async () => {
@@ -96,13 +81,13 @@ describe("isChannelMember, avec le vrai service community", () => {
     const memberId = randomUUID();
     await communities.addMember(community.id, memberId);
 
-    expect(await client.isChannelMember(channel.id, tokens.issue(memberId))).toBe(true);
+    expect(await client.isChannelMember(channel.id, auth.tokenFor(memberId))).toBe(true);
   });
 
   it("false pour un utilisateur qui n'est pas membre", async () => {
     const { channel } = await createChannel(randomUUID());
 
-    expect(await client.isChannelMember(channel.id, tokens.issue(randomUUID()))).toBe(false);
+    expect(await client.isChannelMember(channel.id, auth.tokenFor(randomUUID()))).toBe(false);
   });
 
   it("false pour un utilisateur qui a quitté la communauté", async () => {
@@ -111,10 +96,10 @@ describe("isChannelMember, avec le vrai service community", () => {
     await communities.addMember(community.id, formerMemberId);
     await communities.removeMember(community.id, formerMemberId);
 
-    expect(await client.isChannelMember(channel.id, tokens.issue(formerMemberId))).toBe(false);
+    expect(await client.isChannelMember(channel.id, auth.tokenFor(formerMemberId))).toBe(false);
   });
 
   it("false pour un channel qui n'existe pas", async () => {
-    expect(await client.isChannelMember(randomUUID(), tokens.issue(randomUUID()))).toBe(false);
+    expect(await client.isChannelMember(randomUUID(), auth.tokenFor(randomUUID()))).toBe(false);
   });
 });

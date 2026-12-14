@@ -1,49 +1,37 @@
-import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { createLocalJWKSet } from "jose";
+import { randomUUID } from "node:crypto";
 import { pino } from "pino";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { loadConfig as loadAuthConfig } from "../auth/config.js";
-import { createTokenIssuer } from "../auth/token.js";
-import { createVerifyJwt } from "../middlewares/verifyJwt.js";
 import { createLogger } from "../observability/logger.js";
 import { createApp, type AppDependencies } from "./app.js";
+import { createLogMessageEvents, type MessageEvents } from "./events.js";
+import { createMessageService } from "./messages/messages.service.js";
+import { createTestAuth } from "./testing/auth.js";
+import { createEventRecorder, createFakeMembership, createInMemoryMessageRepository } from "./testing/fakes.js";
 
-// On teste avec de vrais tokens, fabriqués par le code du service auth : si le format des tokens
-// change un jour côté auth, ces tests le signaleront.
-const authConfig = loadAuthConfig({
-  DATABASE_URL: "postgres://auth:auth@localhost:5432/auth",
-  PRIVATE_KEY_PATH: "unused",
-});
+const auth = createTestAuth();
+const channelId = randomUUID();
 
-function createIssuer() {
-  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-  return createTokenIssuer(authConfig, pem);
+// L'utilisateur est membre de `channelId` ; base et service community remplacés par des versions en mémoire.
+function messageService(events: MessageEvents = createEventRecorder()) {
+  return createMessageService({
+    repository: createInMemoryMessageRepository(),
+    membership: createFakeMembership({ memberOf: [channelId] }),
+    events,
+  });
 }
-
-const trustedIssuer = createIssuer();
-// Simule quelqu'un qui fabrique ses propres tokens avec sa propre clé.
-const untrustedIssuer = createIssuer();
-
-// Le vrai middleware partagé, avec les clés publiques passées directement
-// au lieu d'être téléchargées depuis le service auth.
-const verifyJwt = createVerifyJwt({
-  keys: createLocalJWKSet(trustedIssuer.jwks),
-  issuer: authConfig.JWT_ISSUER,
-  audience: authConfig.JWT_AUDIENCE,
-});
 
 function buildApp(overrides: Partial<AppDependencies> = {}) {
   return createApp({
     logger: pino({ level: "silent" }),
     checkDatabase: async () => {},
-    verifyJwt,
+    verifyJwt: auth.verifyJwt,
+    messages: messageService(),
     ...overrides,
   });
 }
 
-const messagesUrl = `/channels/${randomUUID()}/messages`;
+const messagesUrl = `/channels/${channelId}/messages`;
 
 describe("GET /health", () => {
   it("répond 200 avec le statut ok, sans token", async () => {
@@ -131,7 +119,7 @@ describe("authentification des routes de messages", () => {
   it("refuse un token signé avec une autre clé que celle du service auth", async () => {
     const response = await request(buildApp())
       .post(messagesUrl)
-      .set("Authorization", `Bearer ${untrustedIssuer.issue(randomUUID())}`);
+      .set("Authorization", `Bearer ${auth.untrustedTokenFor(randomUUID())}`);
 
     expect(response.status).toBe(401);
   });
@@ -139,28 +127,33 @@ describe("authentification des routes de messages", () => {
   it("laisse passer un token valide émis par le service auth", async () => {
     const response = await request(buildApp())
       .post(messagesUrl)
-      .set("Authorization", `Bearer ${trustedIssuer.issue(randomUUID())}`);
+      .set("Authorization", `Bearer ${auth.tokenFor(randomUUID())}`)
+      .send({ content: "Bonjour" });
 
-    // Les routes de messages n'existent pas encore (étape 7) : la requête a passé
-    // l'authentification et arrive au 404. Ce test sera remplacé par ceux des routes.
-    expect(response.status).toBe(404);
+    // Le détail des routes est testé dans messages/messages.routes.test.ts.
+    expect(response.status).toBe(201);
   });
 });
 
 describe("logs", () => {
-  it("journalise la requête sans jamais écrire le token", async () => {
+  it("journalise la requête et l'événement sans jamais écrire le token ni le contenu", async () => {
     const lines: string[] = [];
-    // Le vrai logger de production (module observability commun à tous les services).
+    // Le vrai logger de production (module observability commun à tous les services),
+    // utilisé à la fois pour les requêtes et pour les événements, comme dans index.ts.
     const logger = createLogger("messaging", "info", { write: (line: string) => void lines.push(line) });
-    const token = trustedIssuer.issue(randomUUID());
+    const token = auth.tokenFor(randomUUID());
+    const content = "Message privé à ne pas retrouver dans les logs";
 
-    await request(buildApp({ logger }))
+    await request(buildApp({ logger, messages: messageService(createLogMessageEvents(logger)) }))
       .post(messagesUrl)
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${token}`)
+      .send({ content });
 
     // Le log de la requête est écrit quand la réponse se termine : on attend qu'il soit là,
     // sinon le test ne prouverait rien.
     await vi.waitFor(() => expect(lines.join("\n")).toContain(messagesUrl));
+    expect(lines.join("\n")).toContain("message.created");
     expect(lines.join("\n")).not.toContain(token);
+    expect(lines.join("\n")).not.toContain(content);
   });
 });

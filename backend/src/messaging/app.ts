@@ -6,6 +6,8 @@ import { problem } from "../auth/problem.js";
 import { metricsHandler, observability } from "../observability/http.js";
 import { createMetrics, type Metrics } from "../observability/metrics.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
+import { messageRouter } from "./messages/messages.routes.js";
+import type { MessageService } from "./messages/messages.service.js";
 
 export interface AppDependencies {
   logger: Logger;
@@ -14,6 +16,8 @@ export interface AppDependencies {
   // Middleware partagé du service auth (src/middlewares/verifyJwt.ts) : vérifie le token
   // et place l'identifiant de l'utilisateur dans res.locals.userId, ou répond 401.
   verifyJwt: RequestHandler;
+  // Les règles métier des messages (envoi, et plus tard modification et suppression).
+  messages: MessageService;
   // Optionnel : les tests reçoivent ainsi un registre de métriques neuf et isolé.
   metrics?: Metrics;
 }
@@ -24,6 +28,7 @@ export function createApp({
   logger,
   checkDatabase,
   verifyJwt,
+  messages,
   metrics = createMetrics("messaging"),
 }: AppDependencies): express.Express {
   const app = express();
@@ -59,7 +64,7 @@ export function createApp({
 
   // Toutes les routes de messages exigent un token valide émis par le service auth.
   // La vérification est locale (clés publiques d'auth) : aucun appel à auth par requête.
-  app.use("/channels/:channelId/messages", verifyJwt);
+  app.use("/channels/:channelId/messages", verifyJwt, messageRouter(messages));
 
   // Toujours en dernier : d'abord « aucune route trouvée », puis le gestionnaire d'erreurs.
   app.use(notFoundHandler);
