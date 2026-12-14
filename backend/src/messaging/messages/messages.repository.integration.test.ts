@@ -3,7 +3,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import { runner } from "node-pg-migrate";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createMessageRepository, type MessageRepository } from "./messages.repository.js";
+import { createMessageRepository, type Message, type MessageRepository } from "./messages.repository.js";
 
 // Test d'intégration : on teste les vraies requêtes SQL sur un vrai PostgreSQL.
 // Testcontainers démarre un PostgreSQL jetable dans Docker (même version qu'en dev),
@@ -117,5 +117,88 @@ describe("softDelete", () => {
 
   it("renvoie false pour un message inconnu", async () => {
     expect(await repository.softDelete(randomUUID())).toBe(false);
+  });
+});
+
+describe("listByChannel", () => {
+  // Envoie `count` messages l'un après l'autre et les renvoie dans l'ordre d'envoi.
+  async function sendMessages(count: number, channel = channelId): Promise<Message[]> {
+    const sent: Message[] = [];
+    for (let i = 1; i <= count; i++) {
+      sent.push(await repository.create({ channelId: channel, authorId, content: `Message ${i}` }));
+    }
+    return sent;
+  }
+
+  it("renvoie les messages du plus récent au plus ancien", async () => {
+    const sent = await sendMessages(3);
+
+    expect(await repository.listByChannel(channelId, { limit: 10 })).toEqual(sent.toReversed());
+  });
+
+  it("renvoie au plus `limit` messages : les plus récents", async () => {
+    const sent = await sendMessages(5);
+
+    expect(await repository.listByChannel(channelId, { limit: 2 })).toEqual([sent[4], sent[3]]);
+  });
+
+  it("avec before, renvoie seulement les messages envoyés avant le curseur", async () => {
+    const sent = await sendMessages(5);
+
+    expect(await repository.listByChannel(channelId, { before: sent[2]!.id, limit: 10 })).toEqual([
+      sent[1],
+      sent[0],
+    ]);
+  });
+
+  // Les deux cas suivants vérifient les deux requêtes : sans curseur et avec curseur.
+  it("n'inclut pas les messages supprimés", async () => {
+    const sent = await sendMessages(4);
+    await repository.softDelete(sent[1]!.id);
+
+    expect(await repository.listByChannel(channelId, { limit: 10 })).toEqual([sent[3], sent[2], sent[0]]);
+    expect(await repository.listByChannel(channelId, { before: sent[3]!.id, limit: 10 })).toEqual([
+      sent[2],
+      sent[0],
+    ]);
+  });
+
+  it("n'inclut pas les messages des autres channels", async () => {
+    const sent = await sendMessages(2);
+    const other = await sendMessages(2, randomUUID());
+
+    expect(await repository.listByChannel(channelId, { limit: 10 })).toEqual(sent.toReversed());
+    expect(await repository.listByChannel(channelId, { before: other[1]!.id, limit: 10 })).toEqual(
+      sent.toReversed(),
+    );
+  });
+
+  it("renvoie une liste vide pour un channel sans message", async () => {
+    expect(await repository.listByChannel(randomUUID(), { limit: 10 })).toEqual([]);
+  });
+
+  it("fonctionne avec un curseur qui désigne un message supprimé entre-temps", async () => {
+    // Le curseur est une simple position : peu importe que ce message n'existe plus.
+    const sent = await sendMessages(3);
+    await repository.softDelete(sent[1]!.id);
+
+    expect(await repository.listByChannel(channelId, { before: sent[1]!.id, limit: 10 })).toEqual([sent[0]]);
+  });
+
+  it("parcourt tout l'historique sans doublon ni oubli, même si des messages arrivent pendant le parcours", async () => {
+    const sent = await sendMessages(25);
+    const seen: Message[] = [];
+
+    let page = await repository.listByChannel(channelId, { limit: 10 });
+    while (page.length > 0) {
+      seen.push(...page);
+      // Pendant que l'utilisateur remonte l'historique, les autres continuent d'écrire.
+      // Avec un OFFSET, chaque nouveau message décalerait les pages suivantes d'un cran (doublons).
+      // Avec le curseur, les pages plus anciennes ne bougent pas.
+      await repository.create({ channelId, authorId, content: "Nouveau message pendant la lecture" });
+      page = await repository.listByChannel(channelId, { before: page.at(-1)!.id, limit: 10 });
+    }
+
+    expect(seen).toEqual(sent.toReversed());
   });
 });

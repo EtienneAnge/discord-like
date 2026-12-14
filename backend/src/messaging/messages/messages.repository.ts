@@ -17,6 +17,14 @@ export interface NewMessage {
   content: string;
 }
 
+// Une page d'historique : les `limit` messages les plus récents, ou ceux d'avant le curseur `before`.
+export interface ListOptions {
+  // Identifiant d'un message, utilisé comme simple position : seuls les messages plus anciens
+  // sont renvoyés. Le message lui-même peut avoir été supprimé, ou être dans un autre channel.
+  before?: string | undefined;
+  limit: number;
+}
+
 // Le service dépend de cette interface, pas de PostgreSQL directement :
 // ses tests pourront utiliser une fausse version en mémoire.
 // Les identifiants reçus sont supposés être des UUID valides (vérifiés par les routes).
@@ -28,6 +36,8 @@ export interface MessageRepository {
   updateContent(id: string, content: string): Promise<Message | null>;
   // true si le message a été supprimé, false s'il n'existait pas ou l'était déjà.
   softDelete(id: string): Promise<boolean>;
+  // Messages visibles du channel, du plus récent au plus ancien.
+  listByChannel(channelId: string, options: ListOptions): Promise<Message[]>;
 }
 
 // Les alias ("channelId"…) convertissent les noms SQL (snake_case) en noms TypeScript (camelCase) :
@@ -86,6 +96,33 @@ export function createMessageRepository(pool: Pool): MessageRepository {
         [id],
       );
       return rowCount === 1;
+    },
+
+    async listByChannel(channelId, { before, limit }) {
+      // Les UUIDv7 sont triés par date d'envoi : « ORDER BY id DESC » donne les plus récents d'abord,
+      // et « id < $2 » veut dire « envoyé avant le curseur ».
+      // Les deux requêtes correspondent exactement à l'index (channel_id, id DESC) WHERE deleted_at IS NULL :
+      // PostgreSQL va directement à la bonne position et ne lit que `limit` lignes, quelle que soit
+      // la taille de l'historique. Avec un OFFSET, il devrait lire puis jeter toutes les lignes sautées.
+      const { rows } =
+        before === undefined
+          ? await pool.query<Message>(
+              `SELECT ${COLUMNS}
+               FROM messages
+               WHERE channel_id = $1 AND deleted_at IS NULL
+               ORDER BY id DESC
+               LIMIT $2`,
+              [channelId, limit],
+            )
+          : await pool.query<Message>(
+              `SELECT ${COLUMNS}
+               FROM messages
+               WHERE channel_id = $1 AND deleted_at IS NULL AND id < $2
+               ORDER BY id DESC
+               LIMIT $3`,
+              [channelId, before, limit],
+            );
+      return rows;
     },
   };
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { MessageEvent, MessageEvents } from "../events.js";
 import type { MembershipChecker } from "../membership.js";
 import type { Message, MessageRepository } from "../messages/messages.repository.js";
@@ -6,6 +5,12 @@ import type { Message, MessageRepository } from "../messages/messages.repository
 // Versions en mémoire des dépendances du service, réservées aux tests (dossier exclu du build).
 // Elles respectent les mêmes interfaces que les vraies, ce qui permet de tester les règles
 // métier et les routes sans PostgreSQL ni service community.
+
+// Identifiants croissants, comme les UUIDv7 générés par PostgreSQL : trier par identifiant
+// revient à trier par ordre d'envoi, ce dont l'historique paginé a besoin.
+// Le compteur est partagé par tous les repositories en mémoire : jamais deux fois le même identifiant.
+let sequence = 0;
+const nextId = () => `00000000-0000-7000-8000-${(++sequence).toString(16).padStart(12, "0")}`;
 
 // Même comportement que le vrai repository (testé, lui, sur un vrai PostgreSQL),
 // y compris : un message supprimé n'est plus jamais trouvé.
@@ -21,7 +26,7 @@ export function createInMemoryMessageRepository() {
 
   const repository: MessageRepository = {
     async create({ channelId, authorId, content }) {
-      const id = randomUUID();
+      const id = nextId();
       messages.set(id, { id, channelId, authorId, content, createdAt: new Date(), editedAt: null, deleted: false });
       return visible(id)!;
     },
@@ -39,6 +44,13 @@ export function createInMemoryMessageRepository() {
       if (!message || message.deleted) return false;
       message.deleted = true;
       return true;
+    },
+    async listByChannel(channelId, { before, limit }) {
+      return [...messages.keys()]
+        .map(visible)
+        .filter((m): m is Message => m !== null && m.channelId === channelId && (before === undefined || m.id < before))
+        .sort((a, b) => (a.id < b.id ? 1 : -1))
+        .slice(0, limit);
     },
   };
 
