@@ -1,0 +1,238 @@
+openapi: 3.0.3
+info:
+  title: Messaging service
+  version: 1.0.0
+  description: |
+    Messages of text channels: send, edit, delete and paginated history.
+
+    Channels and their members belong to the community service: before any action, messaging asks
+    community whether the user of the token is a member of the channel's community
+    (`GET /channels/{channelId}` with the same token). A channel that does not exist and a channel
+    the user cannot see both answer `404`, so the existence of a channel is never revealed.
+
+    Errors are `application/problem+json` (RFC 9457), like the other services.
+servers:
+  - url: "http://localhost:8080"
+    description: Through the API gateway
+  - url: "http://localhost:3002"
+    description: Service directly (development)
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: The process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+  /ready:
+    get:
+      summary: Readiness probe (checks PostgreSQL)
+      responses:
+        "200":
+          description: Ready to handle requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ready }
+        "503":
+          description: Database not reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: unavailable }
+
+  /channels/{channelId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      summary: Channel history, newest first
+      description: |
+        Cursor pagination on message ids (UUIDv7, ordered by creation time).
+        First page: no `before`. Next page: `before` = id of the oldest message received.
+        A page shorter than `limit` means there are no older messages.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: before
+          in: query
+          description: Only messages older than this message id
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Messages, newest first. Deleted messages are never returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/ChannelNotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      summary: Send a message
+      description: The author is always the user of the token, never a value from the body.
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageInput" }
+      responses:
+        "201":
+          description: Message created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/ChannelNotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /channels/{channelId}/messages/{messageId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/MessageId"
+    patch:
+      summary: Edit a message (author only)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageInput" }
+      responses:
+        "200":
+          description: Message edited, `editedAt` is set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotAuthor" }
+        "404": { $ref: "#/components/responses/MessageNotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      summary: Delete a message (author only)
+      description: Soft delete. The message is no longer returned by any route.
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Message deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotAuthor" }
+        "404": { $ref: "#/components/responses/MessageNotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token issued by the auth service (RS256, checked with its JWKS)
+
+  parameters:
+    ChannelId:
+      name: channelId
+      in: path
+      required: true
+      description: A malformed id answers 404, like an unknown channel
+      schema: { type: string, format: uuid }
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    Message:
+      type: object
+      required: [id, channelId, authorId, content, createdAt, editedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUIDv7, ordered by creation time
+          example: 0190a8f1-0000-7000-8000-000000000001
+        channelId: { type: string, format: uuid }
+        authorId: { type: string, format: uuid }
+        content: { type: string, minLength: 1, maxLength: 4000, example: Salut tout le monde }
+        createdAt: { type: string, format: date-time }
+        editedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: null if never edited
+    MessageInput:
+      type: object
+      required: [content]
+      additionalProperties: false
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: Leading and trailing spaces are removed before the length is checked. No null character.
+    Problem:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, example: "about:blank" }
+        title: { type: string, example: Not Found }
+        status: { type: integer, example: 404 }
+        detail: { type: string, example: Channel not found }
+
+  responses:
+    BadRequest:
+      description: Invalid body or query (the detail says which field), or malformed JSON
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: Missing, invalid or expired token. Sent with `WWW-Authenticate Bearer`.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotAuthor:
+      description: Only the author of the message can do this
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ChannelNotFound:
+      description: The channel does not exist, or the user is not a member of its community
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    MessageNotFound:
+      description: The channel or the message does not exist, was deleted, or the user cannot see it
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooLarge:
+      description: Body too large
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: The community service (membership check) or the auth keys (JWKS) cannot be reached
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
