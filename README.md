@@ -82,7 +82,7 @@ npm run keys:auth
 npm run db:migrate:auth
 npm run dev:auth
 ```
-Email sign up and sign in work out of the box. Google sign-in is optional: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.auth` (redirect URI `http://localhost:3003/auth/google/callback`), then open http://localhost:3003/auth/google/login.
+Email sign up and sign in work out of the box. Google sign-in is optional. With Docker, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in a `.env` file at the root of the repository and register the redirect URI `http://localhost:8080/auth/google/callback`. Without Docker, set them in `backend/.env.auth` and register `http://localhost:3003/auth/google/callback`. Then use the Google button on the login page of the front-end (`FRONT_URL`, default `http://localhost:5173`).
 
 Sessions: sign in returns a short-lived JWT (`token`, 5 minutes) and an opaque `refresh_token` (30 days, stored hashed, usable once). `POST /auth/token` with `{"grant_type":"refresh_token","refresh_token":"..."}` returns a new pair. A refresh token used twice revokes the whole session. Sign out with `POST /auth/revoke` and `{"refresh_token":"..."}`; the JWT stays valid until it expires. Tune the lifetimes with `TOKEN_TTL_SECONDS` and `REFRESH_TOKEN_TTL_SECONDS`. Run `npm run db:migrate:auth` again after pulling to create the `refresh_tokens` table.
 

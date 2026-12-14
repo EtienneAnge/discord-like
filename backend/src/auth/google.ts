@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import type { Config } from "./config.js";
 import type { AuthMetrics } from "./metrics.js";
@@ -55,6 +55,9 @@ export function googleRouter({ config, users, sessions, metrics }: GoogleDepende
     path: "/auth",
   };
 
+  const backToFront = (res: Response, params: Record<string, string>) =>
+    res.redirect(`${config.FRONT_URL}/login#${new URLSearchParams(params)}`);
+
   router.get("/login", (_req, res) => {
     const state = randomToken();
     const verifier = randomToken();
@@ -90,7 +93,7 @@ export function googleRouter({ config, users, sessions, metrics }: GoogleDepende
 
     if (query.data.error) {
       count("refused");
-      return problem(res, 401, "Sign-in refused");
+      return backToFront(res, { error: "refused" });
     }
     if (!query.data.code) {
       count("invalid_input");
@@ -140,14 +143,14 @@ export function googleRouter({ config, users, sessions, metrics }: GoogleDepende
     } catch (error) {
       if (error instanceof EmailAlreadyUsedError) {
         count("email_taken");
-        return problem(res, 409, "Email already used");
+        return backToFront(res, { error: "email_taken" });
       }
       throw error;
     }
 
     count("success");
     req.log.info({ userId: user.id }, "token issued");
-    res.json(await sessions.start(user.id));
+    backToFront(res, { ...(await sessions.start(user.id)) });
   });
 
   return router;

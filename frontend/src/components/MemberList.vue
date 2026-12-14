@@ -1,38 +1,62 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { sendFriendRequest } from '../composables/useFriends'
+import { errorMessage } from '../composables/api'
+import { useSessionStore } from '../stores/session'
 import Avatar from './Avatar.vue'
 
-const props = defineProps<{
-  members: { id: string; username: string; avatarUrl: string | null; online: boolean }[]
-}>()
+interface Member {
+  id: string
+  username: string
+  avatarUrl: string | null
+  online: boolean
+}
 
-const online = computed(() => props.members.filter((member) => member.online))
-const offline = computed(() => props.members.filter((member) => !member.online))
+const props = defineProps<{ members: Member[] }>()
+
+const session = useSessionStore()
+const message = ref('')
+
+const groups = computed(() => [
+  { title: 'En ligne', online: true, list: props.members.filter((member) => member.online) },
+  { title: 'Hors ligne', online: false, list: props.members.filter((member) => !member.online) },
+])
+
+async function addFriend(member: Member) {
+  message.value = ''
+  try {
+    await sendFriendRequest(member.id)
+    message.value = `Demande envoyée à ${member.username}.`
+  } catch (error) {
+    message.value = errorMessage(error)
+  }
+}
 </script>
 
 <template>
   <aside aria-label="Membres">
-    <h2>En ligne ({{ online.length }})</h2>
-    <ul>
-      <li v-for="member in online" :key="member.id">
-        <span class="avatar">
-          <Avatar :username="member.username" :avatar-url="member.avatarUrl" />
-          <span class="dot on"></span>
-        </span>
-        {{ member.username }}
-      </li>
-    </ul>
-
-    <h2>Hors ligne ({{ offline.length }})</h2>
-    <ul>
-      <li v-for="member in offline" :key="member.id">
-        <span class="avatar">
-          <Avatar :username="member.username" :avatar-url="member.avatarUrl" />
-          <span class="dot"></span>
-        </span>
-        {{ member.username }}
-      </li>
-    </ul>
+    <p role="status">{{ message }}</p>
+    <template v-for="group in groups" :key="group.title">
+      <h2>{{ group.title }} ({{ group.list.length }})</h2>
+      <ul>
+        <li v-for="member in group.list" :key="member.id">
+          <span class="avatar">
+            <Avatar :username="member.username" :avatar-url="member.avatarUrl" />
+            <span class="dot" :class="{ on: group.online }"></span>
+          </span>
+          <span class="name">{{ member.username }}</span>
+          <button
+            v-if="member.id !== session.userId"
+            type="button"
+            title="Ajouter en ami"
+            :aria-label="`Ajouter ${member.username} en ami`"
+            @click="addFriend(member)"
+          >
+            +
+          </button>
+        </li>
+      </ul>
+    </template>
   </aside>
 </template>
 
@@ -64,6 +88,22 @@ li {
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+button {
+  padding: 0 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .avatar {

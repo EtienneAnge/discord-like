@@ -16,6 +16,7 @@ const emit = defineEmits<{ logout: [] }>()
       <Avatar :username="username || '?'" :avatar-url="avatarUrl" size="2.75rem" />
       <span>{{ username }}</span>
     </RouterLink>
+    <RouterLink to="/friends" class="friends">Amis</RouterLink>
     <button type="button" title="Se déconnecter" aria-label="Se déconnecter" @click="emit('logout')">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -47,6 +48,11 @@ a {
   gap: 0.75rem;
   color: inherit;
   text-decoration: none;
+}
+
+a.friends {
+  flex: none;
+  font-size: 0.9rem;
 }
 
 a:hover {

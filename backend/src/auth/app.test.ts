@@ -132,13 +132,16 @@ describe("inscription avec Google", () => {
     const { app, created } = setup();
     const response = await signIn(app);
     const jwks = await request(app).get("/auth/.well-known/jwks.json");
-    const claims = jwt.verify(response.body.token, createPublicKey({ key: jwks.body.keys[0], format: "jwk" }), {
+    const redirect = new URL(response.headers.location!);
+    const token = new URLSearchParams(redirect.hash.slice(1)).get("token")!;
+    const claims = jwt.verify(token, createPublicKey({ key: jwks.body.keys[0], format: "jwk" }), {
       algorithms: ["RS256"],
       issuer: config.JWT_ISSUER,
       audience: config.JWT_AUDIENCE,
     });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(302);
+    expect(redirect.origin + redirect.pathname).toBe(`${config.FRONT_URL}/login`);
     expect(claims.sub).toBe("user-1");
     expect(created).toEqual([{ sub: "g-123", email: "ana@example.org", username: "Ana", avatarUrl: null }]);
   });

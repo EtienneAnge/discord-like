@@ -1,9 +1,10 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:3003'
-export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:3001'
-export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? 'http://localhost:3002'
+export const authUrl = import.meta.env.VITE_AUTH_URL ?? 'http://localhost:8080'
+export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? 'http://localhost:8080'
+export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? 'http://localhost:8080'
+export const socialUrl = import.meta.env.VITE_SOCIAL_URL ?? 'http://localhost:8080'
 
 export const useSessionStore = defineStore('session', () => {
   const token = ref(localStorage.getItem('token') ?? '')
@@ -51,7 +52,8 @@ export const useSessionStore = defineStore('session', () => {
 
   async function refresh() {
     try {
-      save(await post('token', { grant_type: 'refresh_token', refresh_token: refreshToken.value }))
+      const latest = localStorage.getItem('refresh_token') ?? ''
+      save(await post('token', { grant_type: 'refresh_token', refresh_token: latest }))
       return true
     } catch {
       clear()
@@ -59,7 +61,23 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  let pending: Promise<boolean> | null = null
+
+  function refreshOnce() {
+    pending ??= refresh().finally(() => (pending = null))
+    return pending
+  }
+
+  async function setStatus(status: 'ONLINE' | 'OFFLINE') {
+    await authFetch(`${socialUrl}/status/me`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }).catch(() => {})
+  }
+
   async function logout() {
+    await setStatus('OFFLINE')
     const old = refreshToken.value
     clear()
     await fetch(`${authUrl}/auth/revoke`, {
@@ -73,10 +91,10 @@ export const useSessionStore = defineStore('session', () => {
     const send = () =>
       fetch(url, {
         ...options,
-        headers: { ...options.headers, authorization: `Bearer ${token.value}`, 'x-user-id': userId.value },
+        headers: { ...options.headers, authorization: `Bearer ${token.value}` },
       })
     let response = await send()
-    if (response.status === 401 && (await refresh())) response = await send()
+    if (response.status === 401 && (await refreshOnce())) response = await send()
     return response
   }
 
@@ -90,5 +108,5 @@ export const useSessionStore = defineStore('session', () => {
     return true
   }
 
-  return { token, userId, username, avatarUrl, loggedIn, register, login, logout, authFetch, loadProfile }
+  return { token, userId, username, avatarUrl, loggedIn, save, register, login, logout, setStatus, authFetch, loadProfile }
 })
