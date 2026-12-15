@@ -57,7 +57,7 @@ The backend is split into services. Each service has its own database and runs i
 | **Social** | Mathis | Friends, friend requests, profile status | Changes independently of accounts. Own database |
 | **Messaging** | Celia | Send, edit and delete messages, paginated history | Biggest read/write load, must scale on its own. Its database can change later (Cassandra/ScyllaDB) without touching the rest |
 | **Real-time (WebSocket)** | to assign | Push new messages, online status, "is typing" | Keeps connections open (stateful), so it scales differently from the REST APIs. Redis pub/sub between instances |
-| **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels` (`/channels/:id/messages` to messaging), `/friends`, `/status`, later `/ws` | One entry point for the frontend. Not a business service |
+| **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels` (`/channels/:id/messages` to messaging), `/friends`, `/status`, `/ws` (WebSocket, to real-time) | One entry point for the frontend. Not a business service |
 
 How services talk to each other:
 - **JWT checked locally**: auth signs tokens with its private key, other services check them with its public key (`/auth/.well-known/jwks.json`). No call to auth per request.
@@ -71,7 +71,7 @@ docker compose up --build
 ```
 - Application: http://localhost:5173
 - API gateway: http://localhost:8080, the address the front-end uses
-- Direct access to a service, for development: Auth http://localhost:3003, Community http://localhost:3001, Messaging http://localhost:3002, Social http://localhost:3004
+- Direct access to a service, for development: Auth http://localhost:3003, Community http://localhost:3001, Messaging http://localhost:3002, Social http://localhost:3004, Real-time ws://localhost:3005/ws
 - Prometheus: http://localhost:9090
 
 For Google sign-in, copy `.env.example` to `.env` and fill in the two values before starting.
@@ -161,7 +161,7 @@ Shared code in `backend/src/observability/`, used by every service.
 
 **Logs**: one JSON line per event on stdout, one line per request (`info`, `warn` for 4xx, `error` for 5xx). Set the level with `LOG_LEVEL`.
 ```bash
-docker compose logs -f auth community messaging social gateway   # with Docker
+docker compose logs -f auth community messaging social realtime gateway   # with Docker
 npm run dev:auth | npx pino-pretty              # without Docker, readable output
 ```
 No private data in logs: no headers, query strings, IPs, emails, passwords or tokens. Users are identified by `userId` only.
@@ -171,6 +171,7 @@ No private data in logs: no headers, query strings, IPs, emails, passwords or to
 **Metrics**: each service exposes Prometheus counters on `GET /metrics` (not routed by the gateway):
 - `http_requests_total` and `http_request_duration_seconds`, by method, route pattern and status
 - `auth_login_attempts_total`, `auth_registrations_total`, `auth_token_refreshes_total`, by outcome (`reused` should stay at 0)
+- `realtime_connections`, `realtime_subscribed_channels` (= Redis subscriptions), `realtime_events_delivered_total`
 - process metrics (CPU, memory, event loop)
 
 ```bash

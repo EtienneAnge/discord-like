@@ -14,5 +14,5 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 USER node
-EXPOSE 3001 3002 3003
+EXPOSE 3001 3002 3003 3005
 CMD ["node", "dist/auth/index.js"]

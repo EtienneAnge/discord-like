@@ -22,3 +22,7 @@ scrape_configs:
   - job_name: messaging
     static_configs:
       - targets: ["messaging:3002"]
+
+  - job_name: realtime
+    static_configs:
+      - targets: ["realtime:3005"]
