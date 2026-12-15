@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import Avatar from './Avatar.vue'
+import UserAvatar from './UserAvatar.vue'
 
 defineProps<{
   username: string
@@ -13,7 +13,7 @@ const emit = defineEmits<{ logout: [] }>()
 <template>
   <div>
     <RouterLink to="/profile" aria-label="Mon profil">
-      <Avatar :username="username || '?'" :avatar-url="avatarUrl" size="2.75rem" />
+      <UserAvatar :username="username || '?'" :avatar-url="avatarUrl" size="2.75rem" />
       <span>{{ username }}</span>
     </RouterLink>
     <RouterLink to="/friends" class="friends">Amis</RouterLink>

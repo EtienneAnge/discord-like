@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { errorMessage } from '../composables/api'
 import type { Message } from '../composables/useMessages'
-import Avatar from './Avatar.vue'
+import UserAvatar from './UserAvatar.vue'
 import MessageForm from './MessageForm.vue'
 
 const props = defineProps<{
@@ -37,7 +37,7 @@ async function confirmRemove() {
 
 <template>
   <article :aria-label="`Message de ${author.username}`">
-    <Avatar :username="author.username" :avatar-url="author.avatarUrl" />
+    <UserAvatar :username="author.username" :avatar-url="author.avatarUrl" />
     <div class="body">
       <header>
         <strong>{{ author.username }}</strong>

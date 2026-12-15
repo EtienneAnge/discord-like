@@ -5,7 +5,7 @@ import { errorMessage } from '../composables/api'
 import type { Member } from '../composables/useMembers'
 import { STATUS_LABELS } from '../composables/useStatus'
 import { useSessionStore } from '../stores/session'
-import Avatar from './Avatar.vue'
+import UserAvatar from './UserAvatar.vue'
 
 const props = defineProps<{ members: Member[]; loading: boolean }>()
 
@@ -37,7 +37,7 @@ async function addFriend(member: Member) {
       <ul>
         <li v-for="member in group.list" :key="member.id">
           <span class="avatar">
-            <Avatar :username="member.username" :avatar-url="member.avatarUrl" />
+            <UserAvatar :username="member.username" :avatar-url="member.avatarUrl" />
             <span class="dot" :class="member.status.toLowerCase()"></span>
           </span>
           <span class="name">

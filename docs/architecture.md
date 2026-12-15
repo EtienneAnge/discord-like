@@ -29,7 +29,7 @@ flowchart LR
     end
   end
 
-  user -- HTTPS / JSON --> gw
+  user -- HTTP / JSON --> gw
   gw -- /auth, /users --> auth
   gw -- /communities, /channels --> community
   gw -- /channels/:id/messages --> messaging

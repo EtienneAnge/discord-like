@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Avatar from './Avatar.vue'
+import UserAvatar from './UserAvatar.vue'
 
 defineProps<{
   username: string
@@ -10,7 +10,7 @@ defineProps<{
 
 <template>
   <li>
-    <Avatar :username="username" :avatar-url="avatarUrl" />
+    <UserAvatar :username="username" :avatar-url="avatarUrl" />
     <span class="name">
       {{ username }}
       <small v-if="detail">{{ detail }}</small>

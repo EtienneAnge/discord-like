@@ -5,7 +5,7 @@ import { useSessionStore, authUrl, type Status } from '../stores/session'
 import { errorMessage } from '../composables/api'
 import { STATUS_CHOICES, STATUS_LABELS, useStatus } from '../composables/useStatus'
 import ThemePicker from '../components/ThemePicker.vue'
-import Avatar from '../components/Avatar.vue'
+import UserAvatar from '../components/UserAvatar.vue'
 
 const session = useSessionStore()
 const router = useRouter()
@@ -85,7 +85,7 @@ async function save() {
   <main>
     <h1>Mon profil</h1>
 
-    <Avatar class="big" :username="username || '?'" :avatar-url="avatarUrl || null" size="6rem" />
+    <UserAvatar class="big" :username="username || '?'" :avatar-url="avatarUrl || null" size="6rem" />
 
     <form @submit.prevent="save">
       <label>
