@@ -1,7 +1,11 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
+import { pino } from "pino";
+import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { observability } from "../observability/http.js";
+import { createMetrics } from "../observability/metrics.js";
 import { HttpError } from "./errors.js";
 import { createCommunityClient } from "./membership.js";
 
@@ -17,10 +21,12 @@ const SLOW_CHANNEL = "55555555-5555-4555-8555-555555555555";
 let server: Server;
 let baseUrl: string;
 const receivedAuthorizations: (string | undefined)[] = [];
+const receivedRequestIds: (string | undefined)[] = [];
 
 beforeAll(async () => {
   const fakeCommunity = express().get("/channels/:id", (req, res) => {
     receivedAuthorizations.push(req.headers.authorization);
+    receivedRequestIds.push(req.get("x-request-id"));
     switch (req.params.id) {
       case MEMBER_CHANNEL:
         return void res.json({ id: MEMBER_CHANNEL, name: "général" });
@@ -50,6 +56,21 @@ describe("createCommunityClient", () => {
 
     expect(await client.isChannelMember(MEMBER_CHANNEL, "token-de-test")).toBe(true);
     expect(receivedAuthorizations.at(-1)).toBe("Bearer token-de-test");
+  });
+
+  it("transmet à community l'identifiant de la requête en cours", async () => {
+    const client = createCommunityClient({ baseUrl });
+    const app = express()
+      .use(observability({ logger: pino({ level: "silent" }), metrics: createMetrics("test") }))
+      // Comme dans messaging : l'identifiant doit survivre à la lecture du corps.
+      .use(express.json())
+      .post("/", async (_req, res) => {
+        res.json(await client.isChannelMember(MEMBER_CHANNEL, "token"));
+      });
+
+    await request(app).post("/").set("X-Request-Id", "req-42").send({ content: "salut" }).expect(200);
+
+    expect(receivedRequestIds.at(-1)).toBe("req-42");
   });
 
   it("répond false quand community répond 404 (pas membre ou channel inconnu)", async () => {

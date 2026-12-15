@@ -19,7 +19,7 @@ Aucune donnée privée : ni en-têtes, ni paramètres d'URL, ni IP, ni e-mails, 
 
 ## Identifiant de corrélation
 
-La gateway fixe `X-Request-Id` (ou garde celui du client s'il est valide) et le transmet. Chaque service l'écrit dans `requestId` sur chaque ligne de log et le renvoie dans la réponse. Pour suivre une requête :
+La gateway fixe `X-Request-Id` (ou garde celui du client s'il est valide) et le transmet. Chaque service l'écrit dans `requestId` sur chaque ligne de log et le renvoie dans la réponse. Messaging le transmet aussi à community quand il vérifie l'appartenance à un salon. Pour suivre une requête :
 
 ```bash
 docker compose logs | grep <id>

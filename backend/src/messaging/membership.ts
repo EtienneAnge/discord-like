@@ -1,3 +1,4 @@
+import { requestIdHeader } from "../observability/http.js";
 import { HttpError } from "./errors.js";
 
 // Le service messaging dépend de cette interface, pas du service community directement :
@@ -30,7 +31,8 @@ export function createCommunityClient({
       let response: Response;
       try {
         response = await fetch(`${root}/channels/${encodeURIComponent(channelId)}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
+          // X-Request-Id : les logs de community portent ainsi le même identifiant que les nôtres.
+          headers: { Authorization: `Bearer ${accessToken}`, ...requestIdHeader() },
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {

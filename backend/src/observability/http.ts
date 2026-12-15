@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Router, type Request, type RequestHandler } from "express";
@@ -10,6 +11,16 @@ export const REQUEST_ID_HEADER = "x-request-id";
 // An incoming id is reused only if it looks like an id: a client could otherwise inject
 // newlines or fake JSON into our logs, or send a huge value.
 const VALID_REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+// Remembers the id of the request being handled, so that a call to another service can forward it
+// without passing it through every function.
+const requestContext = new AsyncLocalStorage<string>();
+
+// Header to add to calls made to other services. Empty outside an HTTP request (e.g. WebSocket).
+export function requestIdHeader(): Record<string, string> {
+  const id = requestContext.getStore();
+  return id ? { [REQUEST_ID_HEADER]: id } : {};
+}
 
 // Not logged nor counted: called every few seconds by Docker / Prometheus.
 const PROBE_ROUTES = new Set(["/health", "/ready", "/metrics"]);
@@ -67,6 +78,8 @@ export function observability({ logger, metrics }: ObservabilityOptions): Router
       },
     }),
   );
+
+  router.use((req, _res, next) => requestContext.run(String(req.id), next));
 
   router.use((req, res, next) => {
     if (PROBE_ROUTES.has(req.path)) return next();
