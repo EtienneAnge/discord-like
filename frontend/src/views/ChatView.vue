@@ -44,7 +44,12 @@ const {
   deleteChannel,
   forgetChannel,
 } = useCommunities(communityId)
-const { members, error: membersError, loading: membersLoading } = useMembers(communityId)
+const {
+  members,
+  error: membersError,
+  loading: membersLoading,
+  ensureMembers,
+} = useMembers(communityId)
 const {
   messages,
   error: messagesError,
@@ -58,6 +63,9 @@ const {
 } = useMessages(channelId)
 
 const authors = computed(() => new Map(members.value.map((member) => [member.id, member])))
+
+// Someone who joined after the page was opened may write: get their name
+watch([messages, membersLoading], () => ensureMembers(messages.value.map((m) => m.authorId)))
 
 const community = computed(() => communities.value.find((c) => c.id === communityId.value))
 const channel = computed(() => channels.value.find((c) => c.id === channelId.value))
