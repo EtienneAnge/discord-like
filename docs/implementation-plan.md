@@ -53,4 +53,4 @@ Détail : [ADR 010](adr/010-websocket-realtime.md). Critère de fin : un message
 
 ## Phase 5 : fonctionnalités secondaires 📐
 
-Par ordre de valeur pour les utilisateurs : rôles (administrateur), messages privés, images et fichiers (stockage objet), réactions et mentions, notifications, recherche, modération. Voir US-16 et US-34 à 37.
+Par ordre de valeur pour les utilisateurs : rôles ([RFC 001](rfc/001-roles.md)), messages privés ([RFC 002](rfc/002-direct-messages.md)), images et fichiers ([RFC 003](rfc/003-attachments.md)), recherche ([RFC 004](rfc/004-search.md)), réactions et mentions, notifications, modération. Voir US-16 et US-34 à 37.

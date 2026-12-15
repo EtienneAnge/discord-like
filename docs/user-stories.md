@@ -4,7 +4,7 @@
 
 **Utilisateurs** : un **visiteur** (pas encore connecté), un **membre** (fait partie d'une communauté), un **propriétaire** (a créé la communauté).
 
-**État** : ✅ livré · 🚧 en cours · 📐 conçu, non développé (voir les ADR cités)
+**État** : ✅ livré · 🚧 en cours · 📐 conçu, non développé (voir les ADR et RFC cités)
 
 ## 1. Compte
 
@@ -26,7 +26,7 @@
 | US-13 | En tant que membre, je veux **quitter une communauté**. | Confirmation demandée ; le propriétaire ne peut pas quitter (il supprime la communauté). | ✅ |
 | US-14 | En tant que propriétaire, je veux **renommer ou supprimer ma communauté**. | Réservé au propriétaire (`403` sinon) ; la suppression demande une confirmation et supprime les salons. | ✅ |
 | US-15 | En tant que membre, je veux **voir la liste des membres** et qui est en ligne. | Groupés en « En ligne » / « Hors ligne » d'après le service social. | ✅ |
-| US-16 | En tant que propriétaire, je veux **nommer des administrateurs** qui gèrent les salons avec moi. | Rôles propriétaire / administrateur / membre. | 📐 |
+| US-16 | En tant que propriétaire, je veux **nommer des administrateurs** qui gèrent les salons avec moi. | Rôles propriétaire / administrateur / membre ([RFC 001](rfc/001-roles.md)). | 📐 |
 
 ## 3. Salons
 
@@ -44,9 +44,9 @@
 | US-32 | En tant qu'auteur, je veux **modifier ou supprimer mon message**. | Réservé à l'auteur (`403` sinon) ; mention « (modifié) » ; un message supprimé disparaît pour tous. | ✅ |
 | US-33 | En tant que membre, je veux **voir les nouveaux messages sans recharger la page**. | En direct par WebSocket, y compris modifications et suppressions ; messages manqués rattrapés après une coupure ; « Reconnexion… » affiché pendant la coupure ([ADR 010](adr/010-websocket-realtime.md)). | ✅ |
 | US-34 | En tant que membre, je veux voir les messages **instantanément** et savoir **qui est en train d'écrire**. | Messages instantanés : livrés avec US-33 ([ADR 010](adr/010-websocket-realtime.md)). « En train d'écrire » : événement éphémère sur la même connexion, jamais stocké ([ADR 009](adr/009-polling-before-websocket.md)). | 📐 |
-| US-35 | En tant que membre, je veux **envoyer des messages privés** à un ami. | Conversation à deux, hors communauté. | 📐 |
-| US-36 | En tant que membre, je veux **envoyer des images et des fichiers**. | Stockage objet (S3), lien signé, taille maximale. | 📐 |
-| US-37 | En tant que membre, je veux **rechercher** dans les messages d'un salon. | Index de recherche alimenté par les événements `message.*` ([ADR 004](adr/004-postgresql-then-wide-column-for-messages.md)). | 📐 |
+| US-35 | En tant que membre, je veux **envoyer des messages privés** à un ami. | Conversation à deux, hors communauté ([RFC 002](rfc/002-direct-messages.md)). | 📐 |
+| US-36 | En tant que membre, je veux **envoyer des images et des fichiers**. | Stockage objet (S3), lien signé, taille maximale ([RFC 003](rfc/003-attachments.md)). | 📐 |
+| US-37 | En tant que membre, je veux **rechercher** dans les messages d'un salon. | PostgreSQL d'abord, puis un index de recherche alimenté par les événements `message.*` ([RFC 004](rfc/004-search.md)). | 📐 |
 
 ## 5. Amis et statut
 

@@ -62,3 +62,12 @@ To view a YAML file as a page, paste it into https://editor.swagger.io or use th
 | [008](docs/adr/008-migration-containers.md) | SQL migrations run by a dedicated container |
 | [009](docs/adr/009-polling-before-websocket.md) | Polling until the real-time service (WebSocket) is ready (replaced by 010) |
 | [010](docs/adr/010-websocket-realtime.md) | Live updates over WebSocket (realtime service, Redis pub/sub) |
+
+### Designed, not built (RFC)
+
+| # | Feature |
+|---|---|
+| [001](docs/rfc/001-roles.md) | Administrator role |
+| [002](docs/rfc/002-direct-messages.md) | Direct messages |
+| [003](docs/rfc/003-attachments.md) | Images and files |
+| [004](docs/rfc/004-search.md) | Message search |
