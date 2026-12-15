@@ -50,6 +50,7 @@ const {
   error: messagesError,
   loading: messagesLoading,
   hasOlder,
+  reconnecting,
   loadOlder,
   send,
   edit,
@@ -187,6 +188,10 @@ onMounted(async () => {
       </p>
 
       <template v-if="channel">
+        <!-- Connexion temps réel coupée : les messages s'affichent, mais plus en direct -->
+        <p v-if="reconnecting" class="reconnecting" role="status">
+          Reconnexion… Les nouveaux messages arriveront dès le retour de la connexion.
+        </p>
         <MessageList
           :messages="messages"
           :authors="authors"
@@ -265,6 +270,12 @@ main {
 
 .hint,
 .empty {
+  opacity: 0.8;
+}
+
+.reconnecting {
+  margin: 0;
+  font-size: 0.875rem;
   opacity: 0.8;
 }
 

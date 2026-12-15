@@ -21,6 +21,7 @@ Every call goes through the API gateway. These variables are optional, for examp
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8080` | Address of the API gateway |
 | `VITE_AUTH_URL`, `VITE_COMMUNITY_URL`, `VITE_MESSAGING_URL`, `VITE_SOCIAL_URL` | `VITE_API_URL` | Call one service directly |
+| `VITE_REALTIME_URL` | `VITE_API_URL` with `ws` and `/ws` | Connect to the real-time service directly, e.g. `ws://localhost:3005/ws` |
 
 ## Commands
 
@@ -45,4 +46,4 @@ Every call goes through the API gateway. These variables are optional, for examp
 | `assets/base.css` | Colors of the light and dark themes |
 
 - **API calls** go through `apiRequest()` (`composables/api.ts`), which adds the token and turns API errors into exceptions. `errorMessage()` gives the text to show. The session store and the profile page call `fetch` or `authFetch` directly.
-- **New messages** are fetched every 3 seconds, see [ADR 009](../docs/adr/009-polling-before-websocket.md).
+- **New messages** arrive live through one WebSocket shared by the whole app (`composables/useRealtime.ts`, address `ws://<gateway>/ws`, or `VITE_REALTIME_URL`). The token is sent in the first message and renewed before it expires. After each (re)connection, the open channel reloads its latest page to catch up on what was missed. If the connection drops, it retries after 1, 2, 4… up to 30 seconds and shows "Reconnexion…".
