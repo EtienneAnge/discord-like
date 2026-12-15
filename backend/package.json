@@ -24,6 +24,8 @@
     "db:new-migration:messaging": "node-pg-migrate create -m migrations/messaging -j sql",
     "dev:social": "tsx watch --env-file-if-exists=.env.social src/social/index.ts",
     "start:social": "node --env-file-if-exists=.env.social dist/social/index.js",
+    "dev:realtime": "tsx watch --env-file-if-exists=.env.realtime src/realtime/index.ts",
+    "start:realtime": "node --env-file-if-exists=.env.realtime dist/realtime/index.js",
     "db:migrate:social": "node-pg-migrate up -m migrations/social --envPath .env.social"
   },
   "keywords": [],
@@ -46,6 +48,7 @@
     "prom-client": "^15.1.3",
     "redis": "^6.4.0",
     "swagger-ui-express": "^5.0.1",
+    "ws": "^8.23.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -58,6 +61,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
+    "@types/ws": "^8.18.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

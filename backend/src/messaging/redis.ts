@@ -1,8 +1,9 @@
 import type { Logger } from "pino";
 import { createClient } from "redis";
 
-// Client Redis de messaging, qui sert uniquement à publier les événements des messages.
-// Redis est un accessoire : messaging doit démarrer et répondre même quand Redis est absent.
+// Client Redis partagé : messaging s'en sert pour publier les événements des messages,
+// realtime pour s'y abonner. Il démarre même quand Redis est absent : messaging continue de
+// répondre, et realtime signale le problème par /ready en attendant la reconnexion.
 export function createRedisClient(url: string, logger: Logger) {
   const client = createClient({
     url,
