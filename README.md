@@ -20,6 +20,7 @@ The design documents are in [`docs/`](docs/README.md), written in French:
 | auth | [`backend/openapi.auth.yaml`](backend/openapi.auth.yaml) | see below |
 | community | generated from the code | http://localhost:3001/docs (Swagger UI, with the stack running) |
 | messaging | [`backend/openapi.messaging.yaml`](backend/openapi.messaging.yaml) | see below |
+| real-time (WebSocket) | protocol in [ADR 010](docs/adr/010-websocket-realtime.md) and `backend/src/realtime/protocol.ts` | see [Real-time service](#real-time-service) |
 | social | [`backend/openapi.social.yaml`](backend/openapi.social.yaml) | see below |
 
 To browse a YAML specification as a page:
@@ -56,13 +57,13 @@ The backend is split into services. Each service has its own database and runs i
 | **Community** | Etienne | Communities, members, invites, channels, roles later | Membership and permission rules. Channels stay here because their rights depend on community membership |
 | **Social** | Mathis | Friends, friend requests, profile status | Changes independently of accounts. Own database |
 | **Messaging** | Celia | Send, edit and delete messages, paginated history | Biggest read/write load, must scale on its own. Its database can change later (Cassandra/ScyllaDB) without touching the rest |
-| **Real-time (WebSocket)** | to assign | Push new messages, online status, "is typing" | Keeps connections open (stateful), so it scales differently from the REST APIs. Redis pub/sub between instances |
+| **Real-time (WebSocket)** | Celia | Push new, edited and deleted messages to the browsers. Online status and "is typing" are designed, not built | Keeps connections open (stateful), so it scales differently from the REST APIs. Redis pub/sub between instances |
 | **API Gateway** | infra | nginx: routes `/auth`, `/users`, `/communities`, `/channels` (`/channels/:id/messages` to messaging), `/friends`, `/status`, `/ws` (WebSocket, to real-time) | One entry point for the frontend. Not a business service |
 
 How services talk to each other:
 - **JWT checked locally**: auth signs tokens with its private key, other services check them with its public key (`/auth/.well-known/jwks.json`). No call to auth per request.
 - **REST** when a service needs an answer now (e.g. messaging asks community if a user can read a channel).
-- **Events** (Redis pub/sub, later NATS) when a service only informs the others (e.g. `message.created` pushed by real-time).
+- **Events** (Redis pub/sub, later NATS) when a service only informs the others (e.g. `message.created`, published by messaging and pushed to the browsers by real-time).
 
 ### Run everything
 ```bash
@@ -156,6 +157,54 @@ Endpoints (port `3004`, also routed via the gateway at `http://localhost:8080`, 
 
 API contract: `backend/openapi.social.yaml`. Architecture decision record: `docs/adr/001-social-module.md`.
 
+### Messaging service
+Messages of the text channels: send, edit, delete, paginated history. Port 3002, database `messaging`. Needs the auth service (JWKS) and the community service, which says who is a member of a channel.
+
+Run it without Docker (needs Postgres, auth and community):
+```bash
+cd backend
+cp .env.messaging.example .env.messaging
+npm run db:migrate:messaging
+npm run dev:messaging
+```
+
+All routes need `Authorization: Bearer <token>` from the auth service.
+
+| Method | Route | What it does |
+|---|---|---|
+| `GET` | `/channels/:channelId/messages?limit=50&before=<id>` | Newest messages first. `limit` 1 to 100 (default 50). For the previous page, `before` = id of the oldest message you have |
+| `POST` | `/channels/:channelId/messages` | Send `{"content": "..."}` (1 to 4000 characters) |
+| `PATCH` | `/channels/:channelId/messages/:messageId` | Edit `{"content": "..."}` (author only) |
+| `DELETE` | `/channels/:channelId/messages/:messageId` | Delete (author only) |
+
+Rules:
+- Not a member of the channel, or unknown channel: `404 Channel not found`, so nobody learns that a channel exists. Not the author: `403`. Community unreachable: `503`.
+- After each change, messaging publishes an event (`message.created`, `message.updated`, `message.deleted`) to Redis for the real-time service. Without `REDIS_URL`, events are only logged (without the message content). A Redis failure never makes a request fail.
+- `GET /health`, `GET /ready` (database reachable) and `GET /metrics`.
+
+API contract: `backend/openapi.messaging.yaml`. Decisions: [ADR 004](docs/adr/004-postgresql-then-wide-column-for-messages.md) (database), [ADR 006](docs/adr/006-uuidv7-cursor-pagination.md) (ids and pagination), [ADR 010](docs/adr/010-websocket-realtime.md) (events).
+
+### Real-time service
+Pushes new, edited and deleted messages to the browsers over WebSocket. Port 3005, no database. Needs Redis, the auth service (JWKS) and the community service.
+
+Run it without Docker (messaging must publish to the same Redis: uncomment `REDIS_URL` in `.env.messaging`):
+```bash
+docker compose up -d redis   # from the repository root
+cd backend
+cp .env.realtime.example .env.realtime
+npm run dev:realtime
+```
+
+Protocol: JSON messages on `ws://localhost:8080/ws` (through the gateway).
+1. Send `{"type":"auth","token":"<JWT>"}` within 5 seconds. The token never goes in the URL. Answer: `{"type":"ready","expiresAt":"..."}`.
+2. Send `{"type":"subscribe","channelId":"<id>"}`. Answer: `{"type":"subscribed","channelId":"<id>"}` if you are a member, otherwise `{"type":"error","code":"channel_not_found","channelId":"<id>"}`.
+3. Receive `message.created`, `message.updated` and `message.deleted`, with the same message format as the REST API.
+4. Send a new `auth` message before the token expires, or the connection is closed with code `4001`.
+
+After each (re)connection, reload the latest page with the REST API to get the messages sent while you were not subscribed. Full protocol, close codes and design: [ADR 010](docs/adr/010-websocket-realtime.md).
+
+`GET /health`, `GET /ready` (Redis reachable) and `GET /metrics` (`realtime_connections`, `realtime_subscribed_channels`, `realtime_events_delivered_total`).
+
 ### Observability
 Shared code in `backend/src/observability/`, used by every service.
 
@@ -199,7 +248,7 @@ A new service is added in `docker/prometheus/prometheus.yml` (`scrape_configs`).
 - Create, edit and delete text channels Etienne
 - Send, edit and delete messages Celia
 - Message history with pagination Celia
-- Real-time updates with WebSocket
+- Real-time updates with WebSocket Celia
 - Split into services (auth, community, messaging, real-time)
 - Docker Compose, config with env variables, database migrations
 - Health check endpoints, logs, error handling - Etienne
@@ -231,7 +280,7 @@ A new service is added in `docker/prometheus/prometheus.yml` (`scrape_configs`).
 - Load older messages on scroll
 - Create or join a community, create a channel Etienne
 - Member list Lisa
-- Live updates without reloading (WebSocket)
+- Live updates without reloading (WebSocket) Celia
 - Dark and light themes
 - Responsive (works on mobile and desktop)
 - Accessible (keyboard, contrast, ARIA)
