@@ -1,6 +1,6 @@
 # Plan d'implémentation
 
-Ordre de réalisation du projet : ce qui est livré, ce qui reste pour le MVP, puis les étapes conçues pour la suite. Chaque étape cite ses user stories ([user-stories.md](user-stories.md)) et ses décisions ([adr/](adr/)).
+Ordre de réalisation du projet : ce qui est livré, puis les étapes conçues pour la suite. Chaque étape cite ses user stories ([user-stories.md](user-stories.md)) et ses décisions ([adr/](adr/)).
 
 **État** : ✅ livré · 🚧 en cours · 📐 conçu, non développé
 
@@ -25,13 +25,6 @@ Ordre de réalisation du projet : ce qui est livré, ce qui reste pour le MVP, p
 | 2.4 | Front : connexion, profil, liste des membres, amis | Lisa | 1.3, 2.2 | ✅ |
 | 2.5 | Front : communautés, salons, messages, thème, 404, mobile | Etienne | 2.1, 2.3 | ✅ US-33, 50 à 54 |
 | 2.6 | Front : mise à jour des messages par polling (remplacé par la phase 3) | Etienne | 2.3 | ✅ [ADR 009](adr/009-polling-before-websocket.md) |
-
-### Reste à faire avant la livraison (15/12, 20 h)
-
-1. **Tests du service community** (Etienne) : routes, permissions propriétaire / membre, 404 pour un non-membre.
-2. **Intégration continue** : workflow GitHub qui lance lint, type-check et tests du backend et du front à chaque pull request.
-3. **Finitions front** : titre et `lang` de `index.html`, README du front, erreur de lint sur `Avatar.vue`.
-4. **Vérification de bout en bout** : `docker compose up` sur une machine propre en suivant uniquement le README.
 
 **Critère de fin du MVP** : deux utilisateurs créent un compte, l'un crée une communauté, l'autre la rejoint par le code, et ils échangent des messages dans un salon qui se mettent à jour sans recharger la page.
 

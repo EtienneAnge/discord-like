@@ -4,14 +4,14 @@ Web client of the community messaging app: Vue 3, TypeScript, Vite, Pinia and Vu
 
 ## Start
 
-Needs Node.js 22.18+ or 24.12+, and the backend running (see the [main README](../README.md#run-everything)).
+Needs Node.js 22.18+ or 24.12+, and the backend running (see the [main README](../README.md#start)).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. If the whole stack runs in Docker, free that port first with `docker compose stop front`.
 
 ## Configuration
 
