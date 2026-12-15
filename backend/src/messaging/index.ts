@@ -4,14 +4,17 @@ import { createMetrics } from "../observability/metrics.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db.js";
-import { createLogMessageEvents } from "./events.js";
+import { createLogMessageEvents, createRedisMessageEvents } from "./events.js";
 import { createCommunityClient } from "./membership.js";
 import { createMessageRepository } from "./messages/messages.repository.js";
 import { createMessageService } from "./messages/messages.service.js";
+import { closeRedis, createRedisClient } from "./redis.js";
 
 const config = loadConfig();
 const logger = createLogger("messaging", config.LOG_LEVEL);
 const pool = createPool(config.DATABASE_URL, logger);
+// Redis seulement s'il est configuré : sans lui, les événements vont uniquement dans les logs.
+const redis = config.REDIS_URL ? createRedisClient(config.REDIS_URL, logger) : undefined;
 
 const app = createApp({
   logger,
@@ -28,7 +31,7 @@ const app = createApp({
   messages: createMessageService({
     repository: createMessageRepository(pool),
     membership: createCommunityClient({ baseUrl: config.COMMUNITY_SERVICE_URL }),
-    events: createLogMessageEvents(logger),
+    events: redis ? createRedisMessageEvents(redis, logger) : createLogMessageEvents(logger),
   }),
 });
 
@@ -52,6 +55,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       server.close((error) => (error ? reject(error) : resolve()));
     });
     await pool.end();
+    if (redis) await closeRedis(redis);
     process.exit(0);
   } catch (error) {
     logger.error(error, "error during shutdown");

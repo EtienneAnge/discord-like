@@ -13,6 +13,9 @@ const configSchema = z.object({
   JWT_AUDIENCE: z.string().min(1).default("discord-like-api"),
   // Service community, interrogé pour savoir si un utilisateur est membre d'un channel.
   COMMUNITY_SERVICE_URL: z.url().default("http://localhost:3001"),
+  // Optionnel : si défini, les événements des messages sont aussi publiés dans Redis pour
+  // le service temps réel. Sans lui, messaging fonctionne, mais sans mise à jour en direct.
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;

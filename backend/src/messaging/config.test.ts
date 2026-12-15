@@ -57,4 +57,13 @@ describe("loadConfig", () => {
       /AUTH_JWKS_URL/,
     );
   });
+
+  it("accepte une REDIS_URL redis:// ou rediss:// (chiffrée)", () => {
+    expect(loadConfig({ DATABASE_URL, REDIS_URL: "redis://redis:6379" }).REDIS_URL).toBe("redis://redis:6379");
+    expect(loadConfig({ DATABASE_URL, REDIS_URL: "rediss://redis:6380" }).REDIS_URL).toBe("rediss://redis:6380");
+  });
+
+  it("refuse une REDIS_URL qui n'est pas une adresse Redis", () => {
+    expect(() => loadConfig({ DATABASE_URL, REDIS_URL: "http://redis:6379" })).toThrow(/REDIS_URL/);
+  });
 });
