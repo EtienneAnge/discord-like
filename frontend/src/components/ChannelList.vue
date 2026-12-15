@@ -7,6 +7,7 @@ import EditableTitle from './EditableTitle.vue'
 const props = defineProps<{
   community: Community
   channels: Channel[]
+  channelsLoading: boolean
   selectedId: string
   isOwner: boolean
   create: (name: string) => Promise<unknown>
@@ -122,7 +123,8 @@ async function copyInvite() {
         </RouterLink>
       </li>
     </ul>
-    <p v-if="!channels.length" class="empty">Aucun salon.</p>
+    <p v-if="channelsLoading" class="empty" role="status">Chargement…</p>
+    <p v-else-if="!channels.length" class="empty">Aucun salon.</p>
   </nav>
 </template>
 

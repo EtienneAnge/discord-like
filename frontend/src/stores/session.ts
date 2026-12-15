@@ -9,12 +9,16 @@ export const communityUrl = import.meta.env.VITE_COMMUNITY_URL ?? gatewayUrl
 export const messagingUrl = import.meta.env.VITE_MESSAGING_URL ?? gatewayUrl
 export const socialUrl = import.meta.env.VITE_SOCIAL_URL ?? gatewayUrl
 
+export type Status = 'ONLINE' | 'IDLE' | 'DND' | 'OFFLINE'
+
 export const useSessionStore = defineStore('session', () => {
   const token = ref(localStorage.getItem('token') ?? '')
   const refreshToken = ref(localStorage.getItem('refresh_token') ?? '')
   const userId = ref('')
   const username = ref('')
   const avatarUrl = ref<string | null>(null)
+  // Unknown until the social service answers (see useStatus)
+  const status = ref<Status | null>(null)
   const loggedIn = computed(() => token.value !== '')
 
   function save(pair: { token: string; refresh_token: string }) {
@@ -32,6 +36,7 @@ export const useSessionStore = defineStore('session', () => {
     userId.value = ''
     username.value = ''
     avatarUrl.value = null
+    status.value = null
   }
 
   async function post(path: string, body: object) {
@@ -71,16 +76,12 @@ export const useSessionStore = defineStore('session', () => {
     return pending
   }
 
-  async function setStatus(status: 'ONLINE' | 'OFFLINE') {
+  async function logout() {
     await authFetch(`${socialUrl}/status/me`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status: 'OFFLINE' }),
     }).catch(() => {})
-  }
-
-  async function logout() {
-    await setStatus('OFFLINE')
     const old = refreshToken.value
     clear()
     await fetch(`${authUrl}/auth/revoke`, {
@@ -111,5 +112,5 @@ export const useSessionStore = defineStore('session', () => {
     return true
   }
 
-  return { token, userId, username, avatarUrl, loggedIn, save, register, login, logout, setStatus, authFetch, loadProfile }
+  return { token, userId, username, avatarUrl, status, loggedIn, save, register, login, logout, authFetch, loadProfile }
 })

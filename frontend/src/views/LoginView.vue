@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore, authUrl } from '../stores/session'
+import { errorMessage } from '../composables/api'
 import ThemePicker from '../components/ThemePicker.vue'
 
 const session = useSessionStore()
@@ -65,8 +66,7 @@ async function submit() {
       router.push('/chat')
     }
   } catch (error) {
-    const offline = error instanceof TypeError || error instanceof SyntaxError
-    show(offline ? 'Service indisponible.' : (error as Error).message, true)
+    show(errorMessage(error), true)
   } finally {
     loading.value = false
   }

@@ -2,24 +2,19 @@
 import { computed, ref } from 'vue'
 import { sendFriendRequest } from '../composables/useFriends'
 import { errorMessage } from '../composables/api'
+import type { Member } from '../composables/useMembers'
+import { STATUS_LABELS } from '../composables/useStatus'
 import { useSessionStore } from '../stores/session'
 import Avatar from './Avatar.vue'
 
-interface Member {
-  id: string
-  username: string
-  avatarUrl: string | null
-  online: boolean
-}
-
-const props = defineProps<{ members: Member[] }>()
+const props = defineProps<{ members: Member[]; loading: boolean }>()
 
 const session = useSessionStore()
 const message = ref('')
 
 const groups = computed(() => [
-  { title: 'En ligne', online: true, list: props.members.filter((member) => member.online) },
-  { title: 'Hors ligne', online: false, list: props.members.filter((member) => !member.online) },
+  { title: 'En ligne', list: props.members.filter((member) => member.status !== 'OFFLINE') },
+  { title: 'Hors ligne', list: props.members.filter((member) => member.status === 'OFFLINE') },
 ])
 
 async function addFriend(member: Member) {
@@ -36,15 +31,22 @@ async function addFriend(member: Member) {
 <template>
   <aside aria-label="Membres">
     <p role="status">{{ message }}</p>
-    <template v-for="group in groups" :key="group.title">
+    <p v-if="loading" role="status">Chargement…</p>
+    <template v-for="group in loading ? [] : groups" :key="group.title">
       <h2>{{ group.title }} ({{ group.list.length }})</h2>
       <ul>
         <li v-for="member in group.list" :key="member.id">
           <span class="avatar">
             <Avatar :username="member.username" :avatar-url="member.avatarUrl" />
-            <span class="dot" :class="{ on: group.online }"></span>
+            <span class="dot" :class="member.status.toLowerCase()"></span>
           </span>
-          <span class="name">{{ member.username }}</span>
+          <span class="name">
+            {{ member.username }}
+            <!-- The group title already says "online" or "offline" -->
+            <small v-if="member.status === 'IDLE' || member.status === 'DND'">
+              {{ STATUS_LABELS[member.status] }}
+            </small>
+          </span>
           <button
             v-if="member.id !== session.userId"
             type="button"
@@ -122,7 +124,20 @@ button {
   background: var(--color-offline);
 }
 
-.dot.on {
+.dot.online {
   background: var(--color-online);
+}
+
+.dot.idle {
+  background: var(--color-idle);
+}
+
+.dot.dnd {
+  background: var(--color-dnd);
+}
+
+small {
+  display: block;
+  opacity: 0.8;
 }
 </style>

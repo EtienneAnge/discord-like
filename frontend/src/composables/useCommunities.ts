@@ -30,6 +30,7 @@ export function useCommunities(communityId: Ref<string>) {
   // Until the lists arrive, an id missing from them may still exist: not "not found" yet
   const communitiesLoaded = ref(false)
   const channelsLoaded = ref(false)
+  const channelsLoading = ref(false)
 
   const request = <T>(path: string, init: RequestInit = {}) =>
     apiRequest<T>(`${communityUrl}${path}`, init)
@@ -51,6 +52,7 @@ export function useCommunities(communityId: Ref<string>) {
     error.value = ''
     channels.value = []
     channelsLoaded.value = false
+    channelsLoading.value = !!id
     if (!id) return
     try {
       const list = await request<Channel[]>(`/communities/${id}/channels`)
@@ -61,6 +63,8 @@ export function useCommunities(communityId: Ref<string>) {
       }
     } catch (e) {
       error.value = errorMessage(e)
+    } finally {
+      if (id === communityId.value) channelsLoading.value = false
     }
   }
 
@@ -130,6 +134,7 @@ export function useCommunities(communityId: Ref<string>) {
     error,
     communitiesLoaded,
     channelsLoaded,
+    channelsLoading,
     loadCommunities,
     createCommunity,
     joinCommunity,

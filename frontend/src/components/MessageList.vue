@@ -48,9 +48,10 @@ watch(
       :disabled="loading"
       @click="emit('loadOlder')"
     >
-      Charger les messages précédents
+      {{ loading ? 'Chargement…' : 'Charger les messages précédents' }}
     </button>
-    <p v-if="!loading && !messages.length" class="empty">Aucun message. Lance la conversation !</p>
+    <p v-if="loading && !messages.length" class="empty" role="status">Chargement…</p>
+    <p v-else-if="!messages.length" class="empty">Aucun message. Lance la conversation !</p>
     <MessageItem
       v-for="message in messages"
       :key="message.id"

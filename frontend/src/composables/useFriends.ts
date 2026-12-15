@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { authUrl, socialUrl } from '../stores/session'
+import { authUrl, socialUrl, type Status } from '../stores/session'
 import { apiRequest, errorMessage } from './api'
 
 export interface Person {
@@ -8,12 +8,12 @@ export interface Person {
   avatarUrl: string | null
 }
 
-export type Friend = Person & { online: boolean }
+export type Friend = Person & { status: Status }
 export type IncomingRequest = Person & { requestId: string }
 
 interface FriendSummary {
   userId: string
-  status: 'ONLINE' | 'IDLE' | 'DND' | 'OFFLINE'
+  status: Status
 }
 
 interface FriendRequest {
@@ -44,7 +44,7 @@ export function useFriends() {
     friends.value = await Promise.all(
       list.friends.map(async (friend) => ({
         ...(await getPerson(friend.userId)),
-        online: friend.status !== 'OFFLINE',
+        status: friend.status,
       })),
     )
     requests.value = await Promise.all(

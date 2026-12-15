@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useSessionStore, authUrl } from '../stores/session'
+import { useSessionStore, authUrl, type Status } from '../stores/session'
+import { errorMessage } from '../composables/api'
+import { STATUS_CHOICES, STATUS_LABELS, useStatus } from '../composables/useStatus'
 import ThemePicker from '../components/ThemePicker.vue'
 import Avatar from '../components/Avatar.vue'
 
 const session = useSessionStore()
 const router = useRouter()
+const { changeStatus, goOnline } = useStatus()
 
 const email = ref('')
 const username = ref('')
@@ -36,10 +39,24 @@ onMounted(async () => {
     const response = await session.authFetch(`${authUrl}/users/me`)
     if (!response.ok) return disconnect()
     fill(await response.json())
-  } catch {
-    show('Service indisponible.', true)
+    await goOnline()
+  } catch (error) {
+    show(errorMessage(error), true)
   }
 })
+
+async function pickStatus(event: Event) {
+  const select = event.target as HTMLSelectElement
+  show('')
+  try {
+    await changeStatus(select.value as Status)
+    show('Statut enregistré.')
+  } catch (error) {
+    // Not saved: show the current status again
+    select.value = session.status ?? ''
+    show(errorMessage(error), true)
+  }
+}
 
 async function save() {
   loading.value = true
@@ -57,8 +74,7 @@ async function save() {
     session.avatarUrl = data.avatarUrl
     show('Profil enregistré.')
   } catch (error) {
-    const offline = error instanceof TypeError || error instanceof SyntaxError
-    show(offline ? 'Service indisponible.' : (error as Error).message, true)
+    show(errorMessage(error), true)
   } finally {
     loading.value = false
   }
@@ -88,6 +104,20 @@ async function save() {
     </form>
 
     <p :role="failed ? 'alert' : 'status'">{{ message }}</p>
+
+    <section aria-labelledby="status">
+      <h2 id="status">Statut</h2>
+      <select
+        aria-labelledby="status"
+        :value="session.status"
+        :disabled="!session.status"
+        @change="pickStatus"
+      >
+        <option v-for="choice in STATUS_CHOICES" :key="choice" :value="choice">
+          {{ STATUS_LABELS[choice] }}
+        </option>
+      </select>
+    </section>
 
     <section aria-labelledby="appearance">
       <h2 id="appearance">Apparence</h2>
@@ -132,6 +162,7 @@ h2 {
 }
 
 input,
+select,
 button {
   padding: 0.5rem;
   font: inherit;

@@ -1,54 +1,48 @@
-# frontend
+# Frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+Web client of the community messaging app: Vue 3, TypeScript, Vite, Pinia and Vue Router.
 
-## Recommended IDE Setup
+## Start
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+Needs Node.js 22.18+ or 24.12+, and the backend running (see the [main README](../README.md#run-everything)).
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
+```bash
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+Then open http://localhost:5173.
 
-```sh
-npm run build
-```
+## Configuration
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+Every call goes through the API gateway. These variables are optional, for example in a `.env.local` file:
 
-```sh
-npm run test:unit
-```
+| Variable | Default | Use |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:8080` | Address of the API gateway |
+| `VITE_AUTH_URL`, `VITE_COMMUNITY_URL`, `VITE_MESSAGING_URL`, `VITE_SOCIAL_URL` | `VITE_API_URL` | Call one service directly |
 
-### Lint with [ESLint](https://eslint.org/)
+## Commands
 
-```sh
-npm run lint
-```
+| Command | Use |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Type check, then production build in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run test:unit` | Unit tests (Vitest) |
+| `npm run lint` | Oxlint and ESLint, with automatic fixes |
+| `npm run format` | Prettier |
+
+## Organization
+
+| Folder in `src/` | Content |
+|---|---|
+| `views/` | One component per page: login, chat, friends, profile, 404 |
+| `components/` | Reusable interface components |
+| `composables/` | API calls and state of each feature (communities, messages, members, friends, status, theme) |
+| `stores/session.ts` | Signed-in user, tokens and their automatic refresh |
+| `router/` | Routes, and redirection to the login page |
+| `assets/base.css` | Colors of the light and dark themes |
+
+- **API calls** go through `apiRequest()` (`composables/api.ts`), which adds the token and turns API errors into exceptions. `errorMessage()` gives the text to show. The session store and the profile page call `fetch` or `authFetch` directly.
+- **New messages** are fetched every 3 seconds, see [ADR 009](../docs/adr/009-polling-before-websocket.md).

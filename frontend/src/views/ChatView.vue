@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
+import { errorMessage } from '../composables/api'
 import { isUuid, useCommunities, type Community } from '../composables/useCommunities'
 import { useMembers } from '../composables/useMembers'
 import { useMessages } from '../composables/useMessages'
@@ -30,6 +31,7 @@ const {
   error,
   communitiesLoaded,
   channelsLoaded,
+  channelsLoading,
   loadCommunities,
   createCommunity,
   joinCommunity,
@@ -42,7 +44,7 @@ const {
   deleteChannel,
   forgetChannel,
 } = useCommunities(communityId)
-const { members, error: membersError } = useMembers(communityId)
+const { members, error: membersError, loading: membersLoading } = useMembers(communityId)
 const {
   messages,
   error: messagesError,
@@ -117,7 +119,13 @@ watch(communities, (list) => {
 })
 
 onMounted(async () => {
-  if (!(await session.loadProfile())) return disconnect()
+  try {
+    if (!(await session.loadProfile())) return disconnect()
+  } catch (e) {
+    // Network failure: without this, "loading" would stay on screen forever
+    error.value = errorMessage(e)
+    return
+  }
   await loadCommunities()
 })
 </script>
@@ -136,6 +144,7 @@ onMounted(async () => {
       class="channels"
       :community="community"
       :channels="channels"
+      :channels-loading="channelsLoading"
       :selected-id="channelId"
       :is-owner="isOwner"
       :create="createAndOpenChannel"
@@ -144,7 +153,8 @@ onMounted(async () => {
       :remove="deleteAndMoveOn"
     />
     <div v-else class="channels empty">
-      <p>Crée ou rejoins une communauté avec le bouton +.</p>
+      <p v-if="!communitiesLoaded && !error" role="status">Chargement…</p>
+      <p v-else-if="communitiesLoaded">Crée ou rejoins une communauté avec le bouton +.</p>
     </div>
 
     <main>
@@ -169,7 +179,7 @@ onMounted(async () => {
         :rename="renameOpenChannel"
         :remove="deleteAndClose"
       />
-      <p v-else-if="channelsLoaded || !community" class="hint">
+      <p v-else-if="channelsLoaded || (communitiesLoaded && !community)" class="hint">
         Bienvenue {{ session.username }}, choisis un salon.
       </p>
       <p v-if="error || (!notFound && (membersError || messagesError))" role="alert">
@@ -204,7 +214,7 @@ onMounted(async () => {
       @logout="disconnect"
     />
 
-    <MemberList class="members" :members="members" />
+    <MemberList class="members" :members="members" :loading="membersLoading" />
 
     <CommunityDialog
       ref="dialog"

@@ -39,6 +39,8 @@
 
   --color-avatar: #d4d4d8;
   --color-online: #16a34a;
+  --color-idle: #d97706;
+  --color-dnd: #dc2626;
   --color-offline: #8a8a8a;
 
   --section-gap: 160px;
@@ -59,6 +61,8 @@
 
   --color-avatar: #3f3f46;
   --color-online: #22c55e;
+  --color-idle: #f59e0b;
+  --color-dnd: #ef4444;
   --color-offline: #71717a;
 }
 

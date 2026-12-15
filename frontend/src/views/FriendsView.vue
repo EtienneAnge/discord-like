@@ -2,6 +2,7 @@
 import { onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import PersonRow from '../components/PersonRow.vue'
+import { STATUS_LABELS } from '../composables/useStatus'
 import { useFriends } from '../composables/useFriends'
 
 const { friends, requests, error, loading, load, accept, decline, remove } = useFriends()
@@ -47,7 +48,7 @@ onMounted(load)
           :key="friend.id"
           :username="friend.username"
           :avatar-url="friend.avatarUrl"
-          :detail="friend.online ? 'En ligne' : 'Hors ligne'"
+          :detail="STATUS_LABELS[friend.status]"
         >
           <button type="button" :disabled="loading" @click="remove(friend.id)">Retirer</button>
         </PersonRow>

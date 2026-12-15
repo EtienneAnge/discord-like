@@ -59,8 +59,8 @@ export function useMessages(channelId: Ref<string>) {
     messages.value = []
     hasOlder.value = false
     error.value = ''
+    loading.value = !!id
     if (!id) return
-    loading.value = true
     try {
       const page = await fetchPage(id)
       apply(id, page, true)
@@ -68,7 +68,8 @@ export function useMessages(channelId: Ref<string>) {
     } catch (e) {
       if (id === channelId.value) error.value = errorMessage(e)
     } finally {
-      loading.value = false
+      // After a channel switch, `loading` belongs to the new channel
+      if (id === channelId.value) loading.value = false
     }
   }
 
@@ -84,7 +85,7 @@ export function useMessages(channelId: Ref<string>) {
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
-      loading.value = false
+      if (id === channelId.value) loading.value = false
     }
   }
 

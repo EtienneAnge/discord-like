@@ -54,7 +54,7 @@
 |---|---|---|---|
 | US-40 | En tant que membre, je veux **envoyer une demande d'ami** à un autre membre. | Pas de doublon ni de demande à soi-même ([ADR 001](adr/001-social-module.md)). | ✅ |
 | US-41 | En tant que membre, je veux **accepter, refuser ou annuler** une demande, et **retirer un ami**. | Seul le destinataire accepte ou refuse ; seul l'émetteur annule. | ✅ |
-| US-42 | En tant que membre, je veux **indiquer mon statut** (en ligne, absent, ne pas déranger). | Statut visible par les autres membres. | ✅ (API) |
+| US-42 | En tant que membre, je veux **indiquer mon statut** (en ligne, absent, ne pas déranger). | Statut visible par les autres membres. | ✅ |
 
 ## 6. Interface
 
