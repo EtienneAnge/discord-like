@@ -20,7 +20,7 @@ Le backend est découpé en services indépendants, chacun avec son conteneur, s
 | community | 3001 | `community` | communautés, invitations, membres, salons |
 | messaging | 3002 | `messaging` | messages et historique |
 | social | 3004 | `social` | amis et statuts ([ADR 001](001-social-module.md)) |
-| realtime | (conçu) | aucune | WebSocket ([ADR 009](009-polling-before-websocket.md)) |
+| realtime | 3005 | aucune (Redis pub/sub, sans stockage) | WebSocket ([ADR 010](010-websocket-realtime.md)) |
 
 Règles :
 * Un service ne lit **jamais** la base d'un autre. Les tables ne contiennent que des identifiants d'utilisateurs ou de salons, sans clé étrangère vers une autre base.

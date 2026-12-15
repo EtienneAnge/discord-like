@@ -24,7 +24,7 @@ Ordre de réalisation du projet : ce qui est livré, ce qui reste pour le MVP, p
 | 2.3 | Service messaging : envoi, historique paginé, modification, suppression, contrôle d'appartenance auprès de community | Celia | 2.1 | ✅ [spec](../backend/openapi.messaging.yaml) · US-30 à 32 |
 | 2.4 | Front : connexion, profil, liste des membres, amis | Lisa | 1.3, 2.2 | ✅ |
 | 2.5 | Front : communautés, salons, messages, thème, 404, mobile | Etienne | 2.1, 2.3 | ✅ US-33, 50 à 54 |
-| 2.6 | Front : mise à jour des messages par polling | Etienne | 2.3 | ✅ [ADR 009](adr/009-polling-before-websocket.md) |
+| 2.6 | Front : mise à jour des messages par polling (remplacé par la phase 3) | Etienne | 2.3 | ✅ [ADR 009](adr/009-polling-before-websocket.md) |
 
 ### Reste à faire avant la livraison (15/12, 20 h)
 
@@ -35,17 +35,17 @@ Ordre de réalisation du projet : ce qui est livré, ce qui reste pour le MVP, p
 
 **Critère de fin du MVP** : deux utilisateurs créent un compte, l'un crée une communauté, l'autre la rejoint par le code, et ils échangent des messages dans un salon qui se mettent à jour sans recharger la page.
 
-## Phase 3 : temps réel 📐
+## Phase 3 : temps réel
 
-| Étape | Contenu | Dépend de |
-|---|---|---|
-| 3.1 | Redis dans Docker Compose ; messaging publie `message.*` sur `channel:<id>` (remplace la journalisation des événements) | 2.3 |
-| 3.2 | Service `realtime` : WebSocket `/ws` authentifié par JWT, abonnement aux salons après vérification auprès de community | 3.1 |
-| 3.3 | Gateway : passage des WebSocket (`Upgrade`) | 3.2 |
-| 3.4 | Front : connexion WebSocket avec reconnexion progressive ; le polling ne sert plus qu'au rattrapage après reconnexion | 3.2 |
-| 3.5 | Présence par heartbeat dans Redis, « est en train d'écrire » | 3.2 |
+| Étape | Contenu | Responsable | Dépend de | État |
+|---|---|---|---|---|
+| 3.1 | Redis dans Docker Compose ; messaging publie `message.*` sur `channel:<id>` | Celia | 2.3 | ✅ |
+| 3.2 | Service `realtime` : WebSocket `/ws` authentifié par JWT, abonnement aux salons après vérification auprès de community | Celia | 3.1 | ✅ |
+| 3.3 | Gateway : passage des WebSocket (`Upgrade`) | Celia | 3.2 | ✅ |
+| 3.4 | Front : connexion WebSocket avec reconnexion progressive, rattrapage par REST à chaque (re)connexion ; polling retiré | Celia | 3.2 | ✅ |
+| 3.5 | Présence par heartbeat dans Redis, « est en train d'écrire » | | 3.2 | 📐 |
 
-Détail : [ADR 009](adr/009-polling-before-websocket.md). Critère de fin : un message apparaît chez les autres membres en moins de 500 ms, avec deux instances de `realtime`.
+Détail : [ADR 010](adr/010-websocket-realtime.md). Critère de fin : un message apparaît chez les autres membres en moins de 500 ms, avec deux instances de `realtime`. Atteint pour 3.1 à 3.4 : environ 150 ms mesurés dans deux navigateurs, et deux instances vérifiées par un test d'intégration.
 
 ## Phase 4 : montée en charge et disponibilité 📐
 

@@ -44,5 +44,6 @@ location /channels/                       { proxy_pass http://community:3001; }
 
 **Négatives et évolutions**
 * La gateway est un point de passage unique : en production, plusieurs instances derrière un load balancer.
-* À ajouter en production : terminaison TLS, `limit_req` (débit par IP) en première ligne contre l'abus, et le passage des WebSocket (`Upgrade`) vers le futur service temps réel ([ADR 009](009-polling-before-websocket.md)).
+* À ajouter en production : terminaison TLS (`https://` et `wss://`), `limit_req` (débit par IP) en première ligne contre l'abus.
+* Le passage des WebSocket (`/ws`, en-têtes `Upgrade`) vers le service temps réel est en place ([ADR 010](010-websocket-realtime.md)).
 * Le CORS est encore géré par chaque service ; servir le front et l'API sous la même origine via la gateway le rendrait inutile.

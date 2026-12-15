@@ -16,7 +16,10 @@ flowchart LR
       community[community :3001<br/>communautés, membres, salons]
       messaging[messaging :3002<br/>messages]
       social[social :3004<br/>amis, statuts]
+      realtime[realtime :3005<br/>WebSocket]
     end
+
+    redis[(Redis<br/>pub/sub)]
 
     subgraph pg[PostgreSQL 18 - une base par service]
       dbauth[(auth)]
@@ -31,6 +34,7 @@ flowchart LR
   gw -- /communities, /channels --> community
   gw -- /channels/:id/messages --> messaging
   gw -- /friends, /status --> social
+  gw -- "/ws (WebSocket)" --> realtime
 
   auth --> dbauth
   community --> dbcommunity
@@ -38,9 +42,13 @@ flowchart LR
   social --> dbsocial
 
   messaging -. "REST : l'utilisateur est-il membre du salon ?" .-> community
+  realtime -. "REST : membre du salon ?" .-> community
+  messaging -- "publie message.*" --> redis
+  redis -- "salons écoutés" --> realtime
   community -. "JWKS (clés publiques, mises en cache)" .-> auth
   messaging -. JWKS .-> auth
   social -. JWKS .-> auth
+  realtime -. JWKS .-> auth
 ```
 
 Prometheus (non représenté ici) lit `/metrics` sur chaque service : voir la section 3.
@@ -52,6 +60,8 @@ Prometheus (non représenté ici) lit `/metrics` sur chaque service : voir la se
 | **community** | Communautés, codes d'invitation, membres, salons textuels, règles de permission (propriétaire / membre) | `communities`, `community_members`, `channels` |
 | **messaging** | Envoi, modification, suppression, historique paginé des messages | `messages` |
 | **social** | Demandes d'amis, amitiés, statut de présence | `friend_requests`, `friendships`, `user_statuses` |
+| **realtime** | Connexions WebSocket : transmet aux navigateurs abonnés les messages envoyés, modifiés et supprimés ([ADR 010](adr/010-websocket-realtime.md)) | aucune |
+| **Redis** | Pub/sub entre messaging et les instances de realtime, sans stockage | aucune |
 | **Prometheus** | Collecte des métriques de chaque service, règles d'alerte | séries temporelles |
 
 Chaque service a son conteneur de migration (`*-migrate`) qui met son schéma à jour avant son démarrage ([ADR 008](adr/008-migration-containers.md)).
@@ -93,7 +103,7 @@ Trois modes de communication, choisis selon le besoin ([ADR 002](adr/002-microse
 
 - **JWT vérifié localement** : aucun service n'appelle auth pour authentifier une requête.
 - **REST synchrone** quand une réponse est nécessaire tout de suite (messaging demande à community si l'utilisateur est membre du salon).
-- **Événements** quand un service se contente d'informer (`message.created`, `message.updated`, `message.deleted`, publiés par messaging après l'écriture en base, voir `backend/src/messaging/events.ts`). Aujourd'hui ils sont seulement journalisés, sans le contenu des messages ; le service temps réel s'y branchera.
+- **Événements** quand un service se contente d'informer (`message.created`, `message.updated`, `message.deleted`, publiés par messaging dans Redis après l'écriture en base, voir `backend/src/messaging/events.ts`). Le service realtime les transmet aux navigateurs par WebSocket ; si Redis est en panne, messaging répond quand même et journalise l'événement. Séquence complète dans l'[ADR 010](adr/010-websocket-realtime.md).
 
 ## 3. Observabilité
 
@@ -155,7 +165,7 @@ flowchart LR
 
 | Problème à l'échelle | Réponse prévue | Référence |
 |---|---|---|
-| Mises à jour en direct sans polling | Service `realtime` WebSocket, abonné aux événements via Redis pub/sub | [ADR 009](adr/009-polling-before-websocket.md) |
+| Temps réel à très grande échelle | Instances de `realtime` derrière le load balancer (déjà sans affinité), Redis Cluster (pub/sub partitionné) ou NATS ; présence et « est en train d'écrire » | [ADR 010](adr/010-websocket-realtime.md), [ADR 009](adr/009-polling-before-websocket.md) |
 | Volume d'écriture des messages | Base messages dédiée, partitionnée par salon (ScyllaDB/Cassandra) | [ADR 004](adr/004-postgresql-then-wide-column-for-messages.md) |
 | Charge HTTP | Plusieurs instances de chaque service sans état derrière la gateway | [ADR 002](adr/002-microservices-database-per-service.md) |
 | Disponibilité de la base | PostgreSQL primaire + réplicas, bascule automatique | [ADR 004](adr/004-postgresql-then-wide-column-for-messages.md) |

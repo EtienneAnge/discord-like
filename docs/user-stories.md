@@ -42,8 +42,8 @@
 | US-30 | En tant que membre, je veux **envoyer un message** dans un salon. | 1 à 4 000 caractères ; Entrée envoie, Maj+Entrée va à la ligne ; un non-membre reçoit `404`. | ✅ |
 | US-31 | En tant que membre, je veux **lire l'historique** d'un salon, en remontant vers les plus anciens. | Pages de 50, pagination par curseur ([ADR 006](adr/006-uuidv7-cursor-pagination.md)). | ✅ |
 | US-32 | En tant qu'auteur, je veux **modifier ou supprimer mon message**. | Réservé à l'auteur (`403` sinon) ; mention « (modifié) » ; un message supprimé disparaît pour tous. | ✅ |
-| US-33 | En tant que membre, je veux **voir les nouveaux messages sans recharger la page**. | Délai de 3 s maximum par polling ([ADR 009](adr/009-polling-before-websocket.md)). | ✅ |
-| US-34 | En tant que membre, je veux voir les messages **instantanément** et savoir **qui est en train d'écrire**. | Service WebSocket ([ADR 009](adr/009-polling-before-websocket.md)). | 📐 |
+| US-33 | En tant que membre, je veux **voir les nouveaux messages sans recharger la page**. | En direct par WebSocket, y compris modifications et suppressions ; messages manqués rattrapés après une coupure ; « Reconnexion… » affiché pendant la coupure ([ADR 010](adr/010-websocket-realtime.md)). | ✅ |
+| US-34 | En tant que membre, je veux voir les messages **instantanément** et savoir **qui est en train d'écrire**. | Messages instantanés : livrés avec US-33 ([ADR 010](adr/010-websocket-realtime.md)). « En train d'écrire » : événement éphémère sur la même connexion, jamais stocké ([ADR 009](adr/009-polling-before-websocket.md)). | 📐 |
 | US-35 | En tant que membre, je veux **envoyer des messages privés** à un ami. | Conversation à deux, hors communauté. | 📐 |
 | US-36 | En tant que membre, je veux **envoyer des images et des fichiers**. | Stockage objet (S3), lien signé, taille maximale. | 📐 |
 | US-37 | En tant que membre, je veux **rechercher** dans les messages d'un salon. | Index de recherche alimenté par les événements `message.*` ([ADR 004](adr/004-postgresql-then-wide-column-for-messages.md)). | 📐 |

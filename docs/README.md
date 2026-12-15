@@ -14,6 +14,7 @@
 | auth | [`backend/openapi.auth.yaml`](../backend/openapi.auth.yaml) |
 | community | générée par le code : `GET /openapi.json` sur le service (`npm run openapi:community` dans `backend/`) |
 | messaging | [`backend/openapi.messaging.yaml`](../backend/openapi.messaging.yaml) |
+| realtime (WebSocket) | protocole décrit dans l'[ADR 010](adr/010-websocket-realtime.md) et dans `backend/src/realtime/protocol.ts` |
 | social | [`backend/openapi.social.yaml`](../backend/openapi.social.yaml) |
 
 ## Décisions d'architecture (ADR)
@@ -28,4 +29,5 @@
 | [006](adr/006-uuidv7-cursor-pagination.md) | Identifiants UUIDv7 et pagination par curseur |
 | [007](adr/007-observability.md) | Logs JSON corrélés, métriques Prometheus, alertes |
 | [008](adr/008-migration-containers.md) | Migrations SQL lancées par un conteneur dédié |
-| [009](adr/009-polling-before-websocket.md) | Polling en attendant le service temps réel (WebSocket) |
+| [009](adr/009-polling-before-websocket.md) | Polling en attendant le service temps réel (WebSocket) (remplacé par 010) |
+| [010](adr/010-websocket-realtime.md) | Mises à jour en direct par WebSocket (service realtime, Redis pub/sub) |

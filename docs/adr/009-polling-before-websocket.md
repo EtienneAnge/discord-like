@@ -1,6 +1,6 @@
 # ADR 009 : Rafraîchissement par polling en attendant le service temps réel (WebSocket)
 
-* **Statut :** Accepté (polling livré ; service WebSocket conçu, non développé)
+* **Statut :** Remplacé par l'[ADR 010](010-websocket-realtime.md) le 2026-12-15 : le service WebSocket est livré et le polling retiré. La présence et « est en train d'écrire » (section 2.2) restent conçues ici.
 * **Date :** 2026-12-14
 
 ## 1. Contexte
