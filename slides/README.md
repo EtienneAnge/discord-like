@@ -1,6 +1,6 @@
 # Présentation orale
 
-Diapositives du projet, faites avec [Slidev](https://sli.dev) : 17 slides pour 15 minutes.
+Diapositives du projet, faites avec [Slidev](https://sli.dev) : 16 slides pour 15 minutes.
 
 ## Lancer
 

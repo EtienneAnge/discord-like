@@ -282,46 +282,10 @@ L’UUIDv7 sert de curseur parce qu’il est unique et ordonné. Deux messages p
 Attention, la mesure compare deux clés primaires, PAS OFFSET et curseur. Avec la clé sur id seul, PostgreSQL parcourait parfois les messages des autres salons : 49 ms. C’est le pire cas mesuré, pas la moyenne.
 
 Source : ADR 006, ADR 004, migration 1797260893074
--->
 
----
----
-
-# Après une coupure, la base rend les messages manqués
-
-<Rattrapage />
-
-<div class="colonnes">
-<div>
-<h2>L’ordre compte</h2>
-<ul>
-  <li>D’abord l’abonnement devient actif</li>
-  <li>Ensuite seulement, la dernière page est rechargée</li>
-  <li>Un message est donc dans la page ou reçu en direct</li>
-</ul>
-</div>
-<div>
-<h2>Revenir sans tout saturer</h2>
-<ul>
-  <li>Nouvel essai après 1, 2, 4… jusqu’à 30 s</li>
-  <li>Une part de hasard étale les reconnexions</li>
-  <li>Connexion morte repérée par un ping toutes les 30 s</li>
-</ul>
-</div>
-</div>
-
-<!--
-CELIA, 9:30 (60 s)
-
-Redis pub/sub ne garde rien : un message publié pendant qu’on est coupé n’est jamais renvoyé. C’est la base qui permet de rattraper.
-
-L’ordre est important. On attend que l’abonnement soit actif, puis on recharge la page. Dans l’autre sens, un message arrivé entre les deux serait perdu.
-
-Dernier détail : un événement peut arriver pendant le chargement de la page. Le front l’applique une deuxième fois par-dessus, sinon il disparaîtrait de l’écran.
+Si on demande « et après une coupure ? » : Redis ne garde rien. Une fois l’abonnement de nouveau actif, le front recharge la dernière page par REST. Les messages manqués reviennent de la base (ADR 010, section 2.4).
 
 QUESTION PIÈGE POSSIBLE : « Et si on a manqué plus de 50 messages ? » On ne recharge que la dernière page, donc 50 messages. S’il en manque plus, il reste un trou au milieu tant que le salon n’est pas rouvert : « charger les plus anciens » part du plus vieux message affiché, pas du trou. Correction possible : vider la liste si la page rechargée ne recoupe pas ce qui est affiché.
-
-Source : ADR 010 section 2.4, frontend/src/composables/useMessages.ts
 
 Transition : « Mathis présente l’autre lien entre les gens : l’amitié. »
 -->
