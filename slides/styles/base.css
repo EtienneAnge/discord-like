@@ -128,7 +128,8 @@
 
 /* Dernière slide */
 .fin { display: grid; place-content: center; text-align: center; }
-.fin h1 { font-size: 72px; }
+.fin h1 { font-size: 80px; }
+.fin p { margin-top: 24px; font-size: 32px; color: var(--texte-2); }
 
 /* Blocs réutilisés dans slides.md */
 .colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 56px; align-items: start; }

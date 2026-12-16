@@ -603,7 +603,9 @@ Conclusion : le MVP tourne avec une commande, et la suite est écrite. On est pr
 layout: fin
 ---
 
-# Merci et joyeux Noël !
+# Merci pour votre attention
+
+Joyeux Noël !
 
 <Confettis />
 
