@@ -266,7 +266,6 @@ LIMIT $3;                -- 50 par défaut
 
 <div class="pile">
 <p><strong>UUIDv7</strong> : l’identifiant commence par la date. Trier par id, c’est trier par date.</p>
-<p><strong>Clé (channel_id, id)</strong> : les messages d’un salon sont rangés ensemble.</p>
 <p class="note">Sur 500 000 messages, la première page passe de 49 ms à 0,07 ms avec cette clé.</p>
 </div>
 </div>
