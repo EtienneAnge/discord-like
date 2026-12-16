@@ -135,6 +135,7 @@
 .note { color: var(--texte-2); font-size: 22px; }
 .ok { color: var(--ok); font-weight: 700; }
 .alerte { color: var(--alerte); font-weight: 700; }
+.techno { margin-bottom: 8px !important; font-family: var(--police-code); font-size: 19px; color: var(--accent); }
 .etiquette {
   display: inline-block;
   padding: 2px 12px;

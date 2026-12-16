@@ -472,48 +472,65 @@ Transition : « Etienne explique comment on surveille tout ça. »
 
 ---
 qui: Etienne
+class: dense
 ---
 
-# L’alerte dit quel service, l’identifiant dit quelle requête
+# Observabilité
 
-```json
-{"service":"gateway",  "requestId":"7f3a","path":"/channels/42/messages","status":503}
-{"service":"messaging","requestId":"7f3a","req":{"method":"POST"},"res":{"statusCode":503}}
-{"service":"community","requestId":"7f3a","req":{"method":"GET"},"res":{"statusCode":500}}
-```
-
-<div class="colonnes">
+<div class="colonnes large-droite">
+<div class="pile">
 <div>
-<h2>Logs JSON corrélés</h2>
+<h2>Logs</h2>
+<p class="techno">pino, pino-http</p>
 <ul>
-  <li>La gateway pose <code>X-Request-Id</code>, chaque service le reprend</li>
-  <li>Un <code>grep</code> retrouve toute la requête</li>
-  <li>Ni token, ni e-mail, ni contenu des messages</li>
+  <li>Une ligne JSON par requête</li>
+  <li>Même <code>X-Request-Id</code> partout</li>
+  <li>Ni token, ni e-mail, ni message</li>
 </ul>
 </div>
 <div>
-<h2>Cinq alertes Prometheus</h2>
+<h2>Traces <span class="etiquette">Prévu, pas développé</span></h2>
+<p class="techno">OpenTelemetry</p>
 <ul>
-  <li>Service arrêté depuis 1 min</li>
-  <li>Plus de 5 % d’erreurs 5xx</li>
-  <li>95e percentile au-dessus de 1 s</li>
-  <li>Refresh token rejoué, connexion en force brute</li>
+  <li>Le temps passé par service</li>
+  <li>D’ici là, <code>X-Request-Id</code> relie les logs</li>
 </ul>
+</div>
+</div>
+<div>
+<h2>Métriques et alertes</h2>
+<p class="techno">prom-client, Prometheus (lecture toutes les 15 s)</p>
+
+| Alerte | Seuil | Sens |
+|---|---|---|
+| Service arrêté | Muet depuis 1 min | Panne |
+| Erreurs serveur | Plus de 5 % de 5xx | Bug ou dépendance en panne |
+| Lenteur | p95 au-dessus de 1 s | Service saturé |
+| Token rejoué | Dès le premier cas | Session peut-être volée |
+| Force brute | Plus de 20 échecs/min | Attaque sur les mots de passe |
+
 </div>
 </div>
 
 <!--
 ETIENNE, 12:30 (50 s)
 
-Exemple : un envoi de message échoue. L’alerte dit que messaging répond des 5xx. Je prends l’identifiant de la requête, je le cherche dans les logs, et je vois que l’erreur vient de community.
+Trois questions, trois outils. Les métriques disent qu’il y a un problème, les logs disent lequel, les traces diraient où passe le temps.
 
-Les lignes affichées sont raccourcies pour la slide.
+LOGS : pino écrit du JSON sur la sortie standard. La gateway pose un identifiant, chaque service le reprend, et messaging le transmet à community. Un grep sur cet identifiant retrouve toute la requête.
 
-Chaque service expose aussi /health, le processus répond, et /ready, sa base répond. Docker Compose s’en sert pour l’ordre de démarrage.
+MÉTRIQUES : prom-client expose /metrics dans chaque service : nombre de requêtes et durée, par route et par code. Prometheus les lit toutes les 15 secondes et calcule cinq alertes.
+Exemple : l’alerte « Erreurs serveur » signale messaging. Je cherche une requête en erreur dans ses logs, je suis son identifiant, et je vois que c’est community qui a échoué.
 
-À dire honnêtement : les alertes sont calculées, visibles dans Prometheus, mais elles ne préviennent encore personne. Il manque Alertmanager.
+TRACES : pas développées, le dire clairement. On a un identifiant de corrélation, ce n’est pas une trace : il relie les logs, mais ne montre pas la durée de chaque étape. OpenTelemetry est prévu.
 
-Source : ADR 007, docker/prometheus/alerts.yml
+À dire honnêtement : les alertes sont visibles dans Prometheus, mais ne préviennent encore personne. Il manque Alertmanager. Pas de Grafana non plus.
+
+p95 au-dessus de 1 s : 5 % des requêtes prennent plus d’une seconde.
+Durées avant alerte : 5xx et force brute 5 min, lenteur 10 min. Cela évite d’alerter sur un pic isolé.
+Si on demande les sondes : /health, le processus répond ; /ready, sa base répond (Redis pour realtime).
+
+Source : ADR 007, docs/services/observability.md, docker/prometheus/alerts.yml
 -->
 
 ---
