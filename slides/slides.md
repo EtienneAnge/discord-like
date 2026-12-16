@@ -481,7 +481,7 @@ class: dense
 <div class="pile">
 <div>
 <h2>Logs</h2>
-<p class="techno">pino, pino-http</p>
+<p class="techno">pino</p>
 <ul>
   <li>Une ligne JSON par requête</li>
   <li>Même <code>X-Request-Id</code> partout</li>
@@ -499,7 +499,7 @@ class: dense
 </div>
 <div>
 <h2>Métriques et alertes</h2>
-<p class="techno">prom-client, Prometheus (lecture toutes les 15 s)</p>
+<p class="techno">Prometheus (lecture toutes les 15 s)</p>
 
 | Alerte | Seuil | Sens |
 |---|---|---|
@@ -513,14 +513,13 @@ class: dense
 </div>
 
 <!--
-ETIENNE, 12:30 (50 s)
+ETIENNE, 12:30 (30 s)
 
 Trois questions, trois outils. Les métriques disent qu’il y a un problème, les logs disent lequel, les traces diraient où passe le temps.
 
-LOGS : pino écrit du JSON sur la sortie standard. La gateway pose un identifiant, chaque service le reprend, et messaging le transmet à community. Un grep sur cet identifiant retrouve toute la requête.
+LOGS : pino écrit du JSON sur la sortie standard. La gateway pose un identifiant, chaque service le reprend, et messaging le transmet à community. L’exemple est sur la slide suivante.
 
 MÉTRIQUES : prom-client expose /metrics dans chaque service : nombre de requêtes et durée, par route et par code. Prometheus les lit toutes les 15 secondes et calcule cinq alertes.
-Exemple : l’alerte « Erreurs serveur » signale messaging. Je cherche une requête en erreur dans ses logs, je suis son identifiant, et je vois que c’est community qui a échoué.
 
 TRACES : pas développées, le dire clairement. On a un identifiant de corrélation, ce n’est pas une trace : il relie les logs, mais ne montre pas la durée de chaque étape. OpenTelemetry est prévu.
 
@@ -531,6 +530,42 @@ Durées avant alerte : 5xx et force brute 5 min, lenteur 10 min. Cela évite d�
 Si on demande les sondes : /health, le processus répond ; /ready, sa base répond (Redis pour realtime).
 
 Source : ADR 007, docs/services/observability.md, docker/prometheus/alerts.yml
+-->
+
+---
+qui: Etienne
+---
+
+# Un identifiant suffit pour retrouver l’origine d’une erreur
+
+```bash
+docker compose logs | grep 7f3a
+```
+
+```json
+{"service":"gateway",  "requestId":"7f3a","path":"/channels/42/messages","status":503}
+{"service":"messaging","requestId":"7f3a","req":{"method":"POST"},"res":{"statusCode":503}}
+{"service":"community","requestId":"7f3a","req":{"method":"GET"},"res":{"statusCode":500}}
+```
+
+<ul>
+  <li><strong>gateway</strong> : l’envoi du message a échoué, l’utilisateur a reçu <code>503</code></li>
+  <li><strong>messaging</strong> : il répond <code>503</code>, car il n’a pas pu vérifier que l’utilisateur est membre</li>
+  <li><strong>community</strong> : c’est lui qui a planté, avec une <code>500</code></li>
+</ul>
+
+<p class="note">Lignes raccourcies, exemple construit pour la présentation.</p>
+
+<!--
+ETIENNE, 13:00 (20 s)
+
+L’alerte « Erreurs serveur » signale messaging. Je prends l’identifiant d’une requête en erreur et je le cherche dans tous les logs.
+
+Trois lignes sortent, une par service. On lit de haut en bas : la gateway renvoie 503, messaging aussi, mais la cause est en dessous, community a répondu 500. C’est là qu’il faut chercher.
+
+Sans identifiant commun, on aurait trois erreurs sans lien entre elles.
+
+Si on demande comment l’identifiant passe de messaging à community : messaging l’ajoute dans l’en-tête X-Request-Id de son appel (backend/src/messaging/membership.ts). L’utilisateur le reçoit aussi dans la réponse.
 -->
 
 ---
