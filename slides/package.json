@@ -12,9 +12,11 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@slidev/cli": "^53.5.0",
+    "canvas-confetti": "^1.9.4",
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
     "playwright-chromium": "^1.66.0"
   }
 }

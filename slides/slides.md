@@ -13,7 +13,6 @@ fonts:
   provider: none
 htmlAttrs:
   lang: fr
-qui: Etienne
 ---
 
 <div>
@@ -21,7 +20,6 @@ qui: Etienne
   <p class="sous-titre">Une messagerie communautaire : des communautés, des salons, des messages en direct et des amis.</p>
 </div>
 <div class="equipe">
-  <span>Etienne, Lisa, Celia, Mathis</span>
   <span>Oral du 16 décembre 2026</span>
 </div>
 
@@ -34,7 +32,6 @@ On commence par le besoin et l’architecture, puis une démo, puis chacun prés
 -->
 
 ---
-qui: Etienne
 ---
 
 # Un groupe crée sa communauté, invite par un code et discute
@@ -76,7 +73,6 @@ Source : docs/user-stories.md, docs/implementation-plan.md
 -->
 
 ---
-qui: Etienne
 ---
 
 # Cinq services derrière une seule entrée, une base chacun sauf realtime
@@ -102,21 +98,20 @@ Transition : « Lisa vous montre ce que ça donne. »
 -->
 
 ---
-qui: Lisa et Etienne
 ---
 
 # Démo : deux comptes, deux navigateurs
 
-| Lisa | Etienne | À regarder |
+| Compte 1 | Compte 2 | À regarder |
 |---|---|---|
 | Crée une communauté et un salon, copie le code | Rejoint avec le code | Les deux sont membres |
 | Envoie un message, le modifie | Répond, puis supprime sa réponse | Rien n’est rechargé |
-| Ajoute Etienne depuis la liste des membres | Accepte sur la page Amis | La demande, puis l’amitié |
+| Ajoute l’autre compte depuis la liste des membres | Accepte sur la page Amis | La demande, puis l’amitié |
 | Passe en thème sombre | Ouvre un salon qui n’existe pas | Un message clair, pas de plantage |
 | Arrête `realtime`, puis le relance | Envoie un message pendant la coupure | « Reconnexion… », puis le message arrive |
 
 <!--
-LISA, 2:00 (3 min 30), Etienne au 2e navigateur
+LISA, 2:00 (3 min 30) avec le compte 1, Etienne au 2e navigateur avec le compte 2
 
 AVANT L’ORAL
 - docker compose up --build déjà lancé, les deux comptes déjà créés et connectés.
@@ -141,7 +136,6 @@ Transition : « Pour faire tout ça, il faut d’abord savoir qui parle. »
 -->
 
 ---
-qui: Lisa
 ---
 
 # Chaque service vérifie le JWT lui-même, sans appeler auth
@@ -179,7 +173,6 @@ Source : ADR 003, backend/src/middlewares/verifyJwt.ts
 -->
 
 ---
-qui: Lisa
 ---
 
 # Un refresh token rejoué coupe toute la session
@@ -222,7 +215,6 @@ Transition : « On sait qui parle. Celia montre comment le message voyage. »
 -->
 
 ---
-qui: Celia
 ---
 
 # Un message est enregistré en base avant d’être annoncé
@@ -255,7 +247,6 @@ Source : ADR 010, backend/src/messaging/events.ts
 -->
 
 ---
-qui: Celia
 ---
 
 # L’historique se lit aussi vite au début qu’à la fin
@@ -295,7 +286,6 @@ Source : ADR 006, ADR 004, migration 1797260893074
 -->
 
 ---
-qui: Celia
 ---
 
 # Après une coupure, la base rend les messages manqués
@@ -338,7 +328,6 @@ Transition : « Mathis présente l’autre lien entre les gens : l’amitié. »
 -->
 
 ---
-qui: Mathis
 ---
 
 # Le service social : autonome, avec sa propre base
@@ -375,7 +364,6 @@ Source : ADR 001, docker-compose.yml, backend/src/social/app.ts
 -->
 
 ---
-qui: Mathis
 ---
 
 # La base refuse les doublons, même si deux demandes se croisent
@@ -424,7 +412,6 @@ Source : ADR 001, backend/migrations/social/
 -->
 
 ---
-qui: Mathis
 ---
 
 # Les règles métier ne connaissent ni Express ni PostgreSQL
@@ -462,7 +449,6 @@ Transition : « Etienne explique comment on surveille tout ça. »
 -->
 
 ---
-qui: Etienne
 class: dense
 ---
 
@@ -524,7 +510,6 @@ Source : ADR 007, docs/services/observability.md, docker/prometheus/alerts.yml
 -->
 
 ---
-qui: Etienne
 ---
 
 # Un identifiant suffit pour retrouver l’origine d’une erreur
@@ -560,7 +545,6 @@ Si on demande comment l’identifiant passe de messaging à community : messagin
 -->
 
 ---
-qui: Etienne
 ---
 
 # À grande échelle, PostgreSQL cède en premier
@@ -589,7 +573,6 @@ Source : ADR 002, 004, 010, docs/architecture.md section 4
 -->
 
 ---
-qui: Etienne
 ---
 
 # Les limites qu’on connaît, et leur correction
@@ -617,143 +600,17 @@ Conclusion : le MVP tourne avec une commande, et la suite est écrite. On est pr
 -->
 
 ---
-qui: Toute l’équipe
+layout: cover
 ---
 
-# Vos questions
+<h1>Merci et<br>joyeux Noël !</h1>
 
-<div class="colonnes">
-<div>
-<h2>Annexes</h2>
-<ul>
-  <li><Link to="front">Le front : choix et robustesse</Link></li>
-  <li><Link to="cible">L’architecture cible</Link></li>
-  <li><Link to="ecartes">Les solutions écartées</Link></li>
-  <li><Link to="rfc">Les autres RFC</Link></li>
-  <li><Link to="historique">Le projet commit par commit</Link></li>
-</ul>
-</div>
-<div>
-<h2>Dans le dépôt</h2>
-<ul>
-  <li>10 décisions d’architecture dans <code>docs/adr</code></li>
-  <li>4 fonctionnalités conçues dans <code>docs/rfc</code></li>
-  <li>Une page par service dans <code>docs/services</code></li>
-  <li>User stories et plan d’implémentation</li>
-</ul>
-</div>
-</div>
+<Confettis />
 
 <!--
 TOUS, 15:00 (30 min de questions)
 
-Les annexes sont cliquables. Touche G puis le numéro de la slide pour y aller directement.
+Les confettis partent à l’arrivée sur la slide. Pour les relancer : revenir en arrière, puis avancer.
 
 Chaque membre peut être interrogé sur la partie d’un autre.
--->
-
----
-routeAlias: front
-class: dense
----
-
-# Le front : Vue 3, et une interface qui survit aux pannes
-
-| Attente | Réponse |
-|---|---|
-| Mise à jour sans recharger | Un seul WebSocket pour toute l’application, repli sur REST |
-| Pas de code copié | Logique dans des composables (`useMessages`, `useRealtime`…), affichage dans les composants |
-| Thèmes | Clair, sombre ou système, mémorisé, sans flash au chargement |
-| Responsive | Sous 600 px : liste des salons, puis salon en plein écran |
-| Accessibilité | Boutons nommés (ARIA), focus visible, erreurs annoncées |
-| Ressource introuvable | Page 404, et états dédiés pour une communauté ou un salon |
-| API en panne | Erreur affichée, saisie conservée, jamais d’écran blanc |
-
-<!--
-ANNEXE. Réponses aux attentes du cours Cloud Front.
-
-Une seule demande de renouvellement du token part, même si plusieurs requêtes expirent ensemble.
-
-Toutes les erreurs d’API ont le même format (problem+json) : un seul endroit les traduit, composables/api.ts.
-
-Les composants n’utilisent que des variables CSS sémantiques : changer de thème change un attribut sur <html>.
--->
-
----
-routeAlias: cible
----
-
-# L’architecture cible garde le même découpage
-
-<ArchitectureCible />
-
-<p class="note">Conçue, pas développée. Kubernetes lancerait les services avec les sondes <code>/health</code> et <code>/ready</code>, et les migrations dans des Jobs.</p>
-
-<!--
-ANNEXE. Encadré en couleur : ce qui change côté données.
-
-Migration vers ScyllaDB sans interruption : écrire dans les deux bases, recopier l’historique, basculer les lectures, arrêter l’écriture dans PostgreSQL.
-
-Source : docs/architecture.md section 4, docs/implementation-plan.md phase 4
--->
-
----
-routeAlias: ecartes
----
-
-# Les solutions écartées, et pourquoi
-
-| Choix | Écarté | Raison |
-|---|---|---|
-| Microservices | Monolithe modulaire | Tout grandit ensemble, une panne emporte tout |
-| JWT RS256 | HS256 à secret partagé | Chaque service pourrait créer des tokens |
-| PostgreSQL | MongoDB | Contraintes et transactions moins naturelles |
-| nginx | Kong, Traefik, gateway Express | Une pièce de plus, sans besoin au-delà du routage |
-| UUIDv7 | UUIDv4, entiers | Pas d’ordre chronologique, ou identifiants devinables |
-| WebSocket | Polling, Server-Sent Events | 20 requêtes par minute à vide, ou un seul sens |
-| Redis pub/sub | Redis Streams | Recharger la dernière page suffit à rattraper |
-
-<!--
-ANNEXE. Références : ADR 002, 003, 004, 005, 006, 010.
-
-Le polling a été livré d’abord (ADR 009), toutes les 3 secondes, puis remplacé par le WebSocket (ADR 010).
--->
-
----
-routeAlias: rfc
----
-
-# Trois autres fonctionnalités prêtes à développer
-
-| RFC | Idée principale | Point d’attention |
-|---|---|---|
-| **001** Rôle administrateur | Une colonne `role` sur les membres. Les admins gèrent les salons | Le propriétaire reste défini à un seul endroit |
-| **003** Images et fichiers | Le navigateur envoie le fichier directement au stockage S3, par lien signé de 5 min | 10 Mo et 5 fichiers au plus, SVG refusé |
-| **004** Recherche | Index plein texte PostgreSQL d’abord, puis un service dédié avec OpenSearch | On change au-delà de 500 ms au 95e percentile, ou avec ScyllaDB |
-
-<!--
-ANNEXE. Chaque RFC décrit le besoin, les données, l’API, les pannes, l’alternative écartée et le critère de fin.
-
-Source : docs/rfc/
--->
-
----
-routeAlias: historique
-class: dense
----
-
-# Deux semaines, du premier commit au temps réel
-
-| Dates | Etienne | Lisa | Celia | Mathis |
-|---|---|---|---|---|
-| **2 au 4 déc.** | Socle Express, API des communautés | Inscription, argon2 | Table des messages | |
-| **7 au 9 déc.** | API des salons | JWT, Google, refresh tokens, limite d’essais | | |
-| **10 au 12 déc.** | Découpage en services, gateway | Front : connexion, profil, membres | Repository des messages | ADR du service social |
-| **13 et 14 déc.** | Logs, Prometheus, front des salons et messages, ADR | Page Amis, statuts, Google dans le front | API des messages, pagination | Service social complet |
-| **15 déc.** | RFC, CI, tests de community | | Service realtime, Redis, WebSocket dans le front | |
-
-<!--
-ANNEXE. Tiré de git log sur main.
-
-Pour retrouver un travail : git log --author=<nom> --oneline
 -->

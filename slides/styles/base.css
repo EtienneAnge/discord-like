@@ -79,7 +79,7 @@
 }
 .slidev-layout tr:last-child td { border-bottom: 0; }
 .slidev-layout tr { background: none; }
-/* Tableaux longs des annexes : `class: dense` dans l'en-tête de la slide */
+/* Slides chargées : `class: dense` dans l'en-tête de la slide */
 .dense table { font-size: 22px; }
 .dense td { padding-block: 9px; }
 
@@ -109,9 +109,8 @@
 
 .page > footer {
   position: absolute;
-  inset: auto 72px 24px;
-  display: flex;
-  justify-content: space-between;
+  right: 72px;
+  bottom: 24px;
   font-size: 17px;
   color: var(--texte-2);
 }
