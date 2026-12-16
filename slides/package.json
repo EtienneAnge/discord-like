@@ -8,12 +8,9 @@
     "export": "slidev export --output discord-like.pdf"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@slidev/cli": "^53.5.0",
     "vue": "^3.5.47"
   },

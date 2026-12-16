@@ -2,7 +2,7 @@
 import { useId } from 'vue'
 
 // Schéma fait de boîtes et de flèches, placées à la main dans un repère de `l` × `h` pixels.
-// Les couleurs viennent du style choisi (styles/base.css).
+// Les couleurs viennent de styles/theme.css.
 export interface Boite {
   x: number
   y: number

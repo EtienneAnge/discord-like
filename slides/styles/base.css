@@ -1,4 +1,4 @@
-/* Mise en page commune. Les couleurs, polices et formes viennent de styles/themes/*.css :
+/* Mise en page commune. Les couleurs, polices et formes viennent de styles/theme.css :
    ici, jamais de couleur écrite en dur. */
 :root {
   --shiki-foreground: var(--texte);
@@ -172,15 +172,3 @@
 .schema .plein { fill: var(--accent); }
 .schema .vide { fill: var(--surface); stroke: var(--texte-2); stroke-width: 1.5; }
 .schema .lu { fill: var(--alerte); opacity: 0.55; }
-
-.nom-style {
-  position: fixed;
-  z-index: 100;
-  top: 20px;
-  right: 20px;
-  padding: 8px 18px;
-  font: 600 18px var(--police-texte);
-  color: var(--fond);
-  background: var(--texte);
-  border-radius: 6px;
-}
