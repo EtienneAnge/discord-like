@@ -1,0 +1,26 @@
+/* Plan : un plan d'architecte, traits clairs sur papier bleu quadrillé. */
+[data-style='plan'] {
+  --fond: #0c3b73;
+  --surface: #0c3b73;
+  --trait: #4d78aa;
+  --texte: #ffffff;
+  --texte-2: #bcd4ee;
+  --accent: #ffd35c;
+  --ok: #ffffff;
+  --concu: #ffd35c;
+  --alerte: #ffab91;
+  --police-titre: 'IBM Plex Sans', sans-serif;
+  --police-texte: 'IBM Plex Sans', sans-serif;
+  --police-code: 'IBM Plex Mono', monospace;
+  --graisse-titre: 600;
+  --epaisseur: 1.5px;
+  --rayon: 0px;
+  --rayon-schema: 0px;
+}
+[data-style='plan'] .slidev-layout {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+[data-style='plan'] .page > footer { font-family: var(--police-code); }

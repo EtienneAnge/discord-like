@@ -1,0 +1,22 @@
+/* Affiche : blanc, noir et un seul rouge. Titres larges et gras, aucun arrondi. */
+[data-style='affiche'] {
+  --fond: #ffffff;
+  --surface: #ffffff;
+  --trait: #c9c9c9;
+  --texte: #0d0d0d;
+  --texte-2: #575757;
+  --accent: #d90429;
+  --ok: #0d0d0d;
+  --concu: #d90429;
+  --alerte: #0d0d0d;
+  --police-titre: 'Archivo Variable', sans-serif;
+  --police-texte: 'Archivo Variable', sans-serif;
+  --police-code: 'JetBrains Mono Variable', monospace;
+  --graisse-titre: 800;
+  --epaisseur: 2px;
+  --rayon: 0px;
+  --rayon-schema: 0px;
+}
+[data-style='affiche'] .slidev-layout h1 { font-stretch: 112%; }
+[data-style='affiche'] .couverture { background: #d90429; color: #ffffff; }
+[data-style='affiche'] .couverture h1 { color: #ffffff; font-size: 124px; font-weight: 900; }

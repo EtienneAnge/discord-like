@@ -1,0 +1,26 @@
+/* Bulles : clair et violet, formes rondes comme une conversation. */
+[data-style='bulles'] {
+  --fond: #f1edff;
+  --surface: #ffffff;
+  --trait: #cfc6f2;
+  --texte: #21173f;
+  --texte-2: #5d5280;
+  --accent: #5a35e8;
+  --ok: #0a7a50;
+  --concu: #a83a00;
+  --alerte: #c4214d;
+  --police-titre: 'Bricolage Grotesque Variable', sans-serif;
+  --police-texte: 'Schibsted Grotesk Variable', sans-serif;
+  --police-code: 'JetBrains Mono Variable', monospace;
+  --graisse-titre: 700;
+  --epaisseur: 1.5px;
+  --rayon: 16px;
+  --rayon-schema: 16px;
+}
+[data-style='bulles'] .couverture h1 {
+  width: fit-content;
+  padding: 34px 52px 42px;
+  color: #ffffff;
+  background: var(--accent);
+  border-radius: 56px 56px 56px 10px;
+}
