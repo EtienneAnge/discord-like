@@ -341,6 +341,43 @@ Transition : « Mathis présente l’autre lien entre les gens : l’amitié. »
 qui: Mathis
 ---
 
+# Le service social : autonome, avec sa propre base
+
+<ArchitectureSocial />
+
+<div class="colonnes">
+<div>
+<h2>Périmètre et routes</h2>
+<ul>
+  <li><code>/friends</code> : demandes, amitiés, suppressions</li>
+  <li><code>/status</code> : présence (<code>ONLINE</code>…<code>OFFLINE</code>) et texte</li>
+</ul>
+</div>
+<div>
+<h2>Isolé et prêt pour la prod</h2>
+<ul>
+  <li>3 tables dédiées, aucune jointure vers <code>auth</code></li>
+  <li>Sondes <code>/health</code>, <code>/ready</code> et logs JSON corrélés</li>
+</ul>
+</div>
+</div>
+
+<!--
+MATHIS, 10:30 (40 s)
+
+Le microservice social tourne sur le port 3004 derrière la gateway nginx, qui lui route /friends et /status.
+
+Il est autonome : il vérifie les JWT en local grâce à la clé publique d’auth mise en cache, valide les entrées avec Zod, et parle uniquement à sa propre base logique PostgreSQL.
+
+Aucune jointure vers la base d’auth : on ne manipule que des identifiants user_id. Et pour l’exploitation, le service expose /health, /ready et /metrics pour Prometheus.
+
+Source : ADR 001, docker-compose.yml, backend/src/social/app.ts
+-->
+
+---
+qui: Mathis
+---
+
 # La base refuse les doublons, même si deux demandes se croisent
 
 <div class="colonnes large-droite">
@@ -373,7 +410,7 @@ UNIQUE (user_a_id, user_b_id)
 </div>
 
 <!--
-MATHIS, 10:30 (45 s)
+MATHIS, 11:10 (45 s)
 
 Les règles sont simples : pas de demande à soi-même, pas de doublon, seul le destinataire accepte, seul l’émetteur annule.
 
@@ -398,7 +435,6 @@ qui: Mathis
 <div>
 <h2>Pourquoi une interface</h2>
 <ul>
-  <li>Les règles se testent vite, sans base de données</li>
   <li>Changer de stockage ne touche pas aux règles</li>
 </ul>
 </div>
@@ -412,7 +448,7 @@ qui: Mathis
 </div>
 
 <!--
-MATHIS, 11:15 (30 s)
+MATHIS, 11:55 (35 s)
 
 Trois couches. Les routes lisent la requête HTTP et la valident. SocialService contient les règles. Il parle à une interface, ISocialRepository, pas à PostgreSQL.
 
@@ -421,51 +457,6 @@ On a deux implémentations : PostgreSQL en service, et une version en mémoire p
 Les requêtes SQL sont toutes paramétrées, donc pas d’injection.
 
 Source : backend/src/social/social.service.ts, social.repository.ts
--->
-
----
-qui: Mathis
----
-
-# Messages privés : être amis ouvre la conversation
-
-<p><span class="etiquette">Conçu, pas développé (RFC 002)</span></p>
-
-<div class="colonnes">
-<div>
-<h2>Ce qu’on réutilise</h2>
-<ul>
-  <li>La table <code>messages</code>, avec l’id de la conversation à la place du salon</li>
-  <li>L’historique, la pagination, la modification</li>
-  <li>La paire ordonnée : deux amis, une seule conversation</li>
-</ul>
-</div>
-<div>
-<h2>Ce qui change</h2>
-<ul>
-  <li>L’amitié est demandée à social, seulement à la création. Sinon <code>403</code></li>
-  <li>Messaging connaît les deux participants : community n’est plus appelé</li>
-  <li>Un canal Redis par utilisateur, pour recevoir même conversation fermée</li>
-</ul>
-</div>
-</div>
-
-<p><strong>Si social tombe</strong>, on ne peut plus ouvrir de conversation, mais celles qui existent continuent.</p>
-
-<!--
-MATHIS, 11:45 (45 s)
-
-Les messages privés ne sont pas codés, ils sont conçus. La RFC s’appuie sur ce qu’on vient de voir.
-
-Pour ouvrir une conversation, messaging demande à social si les deux sont amis. Une seule fois, à la création. Ensuite il vérifie lui-même que l’utilisateur est un des deux participants.
-
-On réutilise toute la messagerie : même table, mêmes routes, même pagination.
-
-Écarté : une communauté cachée à deux membres. Rien à écrire dans messaging, mais community devrait filtrer ces fausses communautés partout.
-
-Si on demande « et si on retire l’ami ? » : la conversation reste ouverte aux deux. Bloquer quelqu’un est un besoin à part, à traiter avant une ouverture au public.
-
-Source : docs/rfc/002-direct-messages.md
 
 Transition : « Etienne explique comment on surveille tout ça. »
 -->
