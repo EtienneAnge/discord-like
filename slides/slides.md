@@ -600,10 +600,10 @@ Conclusion : le MVP tourne avec une commande, et la suite est écrite. On est pr
 -->
 
 ---
-layout: cover
+layout: fin
 ---
 
-<h1>Merci et<br>joyeux Noël !</h1>
+# Merci et joyeux Noël !
 
 <Confettis />
 
